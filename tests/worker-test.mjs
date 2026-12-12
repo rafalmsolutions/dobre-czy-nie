@@ -2,7 +2,7 @@
 import worker from '../worker/off-proxy.js';
 let pass = 0, fail = 0; const ok = (c, n) => { if (c) pass++; else { fail++; console.log('  ✗ ' + n); } };
 const env = { OFF_USER: 'dcn-app', OFF_PASS: 'sekret', OFF_BASE: 'https://world.openfoodfacts.net', OFF_BASIC: 'off:off', ALLOWED_ORIGINS: 'https://app.test' };
-let calls = [], exists = false, saveFail = false, searchDown = false;
+let calls = [], exists = false, saveFail = false, searchDown = false, oldIndex = false;
 globalThis.fetch = async (url, init = {}) => {
   const body = init.body instanceof FormData ? Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : '[file ' + v.type + ' ' + v.size + ']'])) : null;
   calls.push({ url: String(url), headers: init.headers || {}, body });
@@ -11,11 +11,17 @@ globalThis.fetch = async (url, init = {}) => {
   if (String(url).includes('product_jqm2')) return new Response(JSON.stringify(saveFail ? { status: 0 } : { status: 1, status_verbose: 'fields saved' }));
   if (String(url).startsWith('https://search.openfoodfacts.org/')) {
     if (searchDown) return new Response('down', { status: 503 });
+    // 12.2026: nowa wyszukiwarka odrzuca stare nazwy pól (HTTP 400) i zwraca nowe (categories, allergens…).
+    // Stara: pole „countries” istniało, ale nic nie znajdowało.
+    const sqv = new URL(String(url)).searchParams.get('q') || '';
+    if (!oldIndex && /\b(countries|categories)_tags:/.test(sqv)) return new Response('{"errors":[{"title":"QueryCheckError"}]}', { status: 400 });
+    if (oldIndex && /\bcountries:/.test(sqv)) return new Response(JSON.stringify({ count: 0, hits: [] }));
+    const ren = h => oldIndex ? h : Object.fromEntries(Object.entries(h).map(([k, v]) => [{ categories_tags: 'categories', allergens_tags: 'allergens' }[k] || k, v]));
     return new Response(JSON.stringify({ count: 2, hits: [
-      { code: '5900197012723', product_name: 'Jogurt grecki', brands: 'Bakoma', nutriscore_grade: 'c', nova_group: 3, ingredients_tags: ['en:milk', 'en:e330'], ingredients_n: 3, nutriments: { 'salt_100g': 0.1, 'sugars_100g': 4, 'energy-kcal_100g': 120, junk_100g: 5 }, categories_tags: ['en:dairies', 'en:yogurts'], stores: ['Biedronka', 'Lidl'], image_front_small_url: 'https://images.openfoodfacts.org/x.jpg' },
+      { code: '5900197012723', product_name: 'Jogurt grecki', brands: 'Bakoma', nutriscore_grade: 'c', nova_group: 3, ingredients_tags: ['en:milk', 'en:e330'], ingredients_n: 3, nutriments: { 'salt_100g': 0.1, 'sugars_100g': 4, 'energy-kcal_100g': 120, junk_100g: 5 }, categories_tags: ['en:dairies', 'en:yogurts'], allergens_tags: ['en:milk'], stores: ['Biedronka', 'Lidl'], image_front_small_url: 'https://images.openfoodfacts.org/x.jpg' },
       { code: 'abc', product_name: 'zły kod' },
       { code: '5900000000001', product_name: '<b>Bez składu</b>', nova_group: 'x' }
-    ] }));
+    ].map(ren) }));
   }
   if (String(url).startsWith('https://images.openfoodfacts.org/')) return String(url).includes('brak') ? new Response('nie ma', { status: 404 }) : new Response(new Uint8Array([0xFF, 0xD8, 0xFF]), { headers: { 'Content-Type': 'image/jpeg' } });
   if (String(url).includes('product_image_upload')) return new Response(JSON.stringify({ status: 'status ok', imgid: 1 }));
@@ -77,10 +83,12 @@ ok(last.status === 429, 'limit 40 zapytań na godzinę z jednego adresu');
 r = await run(null, { method: 'GET', path: '/category?tag=en:yogurts' });
 ok(r.status === 200 && r.j.ok && r.j.products.length === 2, 'kategoria: 200 i produkty z poprawnym kodem');
 const sq = calls.find(c => c.url.startsWith('https://search.openfoodfacts.org/'));
-ok(sq && decodeURIComponent(sq.url).includes('categories_tags:"en:yogurts" AND countries_tags:"en:poland"'), 'kategoria: zapytanie o Polskę');
+ok(sq && new URL(sq.url).searchParams.get('q') === 'categories:"en:yogurts" AND countries:"en:poland"', 'kategoria: zapytanie o Polskę (nowe nazwy pól)');
+ok(calls.filter(c => c.url.startsWith('https://search.openfoodfacts.org/')).length === 1, 'kategoria: jedno zapytanie, gdy nowe nazwy działają');
 ok(sq && /^Lupka\//.test(sq.headers['User-Agent']), 'kategoria: User-Agent');
 const p0 = r.j.products[0], p1 = r.j.products[1];
 ok(p0.additives_tags.join() === 'en:e330' && p0.stores.join() === 'Biedronka,Lidl' && p0.categories_hierarchy.includes('en:yogurts'), 'kategoria: dodatki, sklepy, kategorie');
+ok(p0.allergens_tags.join() === 'en:milk' && p0.categories === '', 'kategoria: alergeny z nowej nazwy pola, lista kategorii nie trafia do tekstu');
 ok(p0.nutriments.salt_100g === 0.1 && !('junk_100g' in p0.nutriments), 'kategoria: tylko potrzebne wartości odżywcze');
 ok(p1.additives_tags === null && p1.nova_group === null, 'kategoria: brak składu = dodatki nieznane');
 ok(r.h.get('Access-Control-Allow-Origin') === 'https://app.test', 'kategoria: CORS');
@@ -91,7 +99,7 @@ r = await run(null, { method: 'GET', path: '/search?q=' + encodeURIComponent('Jo
 let sc2 = calls.find(c => c.url.startsWith('https://search.openfoodfacts.org/'));
 let sq2 = sc2 ? new URL(sc2.url).searchParams.get('q') : '';
 ok(r.status === 200 && r.j.ok && r.j.products.length === 2 && r.j.q === 'jogurt naturalny or', 'szukaj: wynik i oczyszczone zapytanie (' + (r.j && r.j.q) + ')');
-ok(sq2 === 'jogurt AND naturalny AND or AND countries_tags:"en:poland"', 'szukaj: słowa przez AND, tylko Polska (' + sq2 + ')');
+ok(sq2 === 'jogurt AND naturalny AND or AND countries:"en:poland"', 'szukaj: słowa przez AND, tylko Polska (' + sq2 + ')');
 ok(sc2 && /langs=pl/.test(sc2.url) && /page_size=100/.test(sc2.url), 'szukaj: język polski, 100 wyników');
 r = await run(null, { method: 'GET', path: '/search?q=płatki%20owsiane' }); sc2 = calls.find(c => c.url.startsWith('https://search.openfoodfacts.org/'));
 ok(r.status === 200 && new URL(sc2.url).searchParams.get('q').startsWith('płatki AND owsiane'), 'szukaj: polskie litery zostają');
@@ -99,6 +107,12 @@ r = await run(null, { method: 'GET', path: '/search?q=%22%3A' }); ok(r.status ==
 r = await run(null, { method: 'GET', path: '/search?q=jogurt', origin: 'https://zly.test' }); ok(r.status === 403, 'szukaj: obca strona');
 r = await run(null, { method: 'POST', path: '/search?q=jogurt' }); ok(r.status === 405, 'szukaj: tylko GET');
 searchDown = true; r = await run(null, { method: 'GET', path: '/search?q=jogurt' }); ok(r.status === 502, 'szukaj: awaria wyszukiwarki → 502'); searchDown = false;
+// Stara wyszukiwarka: nowe nazwy nic nie dają → druga próba ze starymi nazwami pól.
+oldIndex = true; calls = [];
+r = await run(null, { method: 'GET', path: '/category?tag=en:snacks' });
+let sqo = calls.filter(c => c.url.startsWith('https://search.openfoodfacts.org/')).map(c => new URL(c.url).searchParams.get('q'));
+ok(r.status === 200 && r.j.products.length === 2 && r.j.products[0].categories_hierarchy.includes('en:yogurts') && sqo.length === 2 && sqo[1] === 'categories_tags:"en:snacks" AND countries_tags:"en:poland"', 'kategoria: stare nazwy pól jako zapas (' + sqo.join(' | ') + ')');
+oldIndex = false;
 searchDown = true; r = await run(null, { method: 'GET', path: '/category?tag=en:yogurts' }); ok(r.status === 502 && calls.filter(c => c.url.includes('search.openfoodfacts')).length === 2, 'kategoria: awaria wyszukiwarki, jedna ponowna próba'); searchDown = false;
 // Uzupełnianie: OCR, zdjęcie, skład i wartości
 let existing = { ingredients_text_pl: '', nutriments: {} };

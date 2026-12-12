@@ -12,17 +12,18 @@ Użycie: python3 scripts/missing_data.py --out braki.csv
 import argparse, csv, os, sys, time
 
 sys.path.insert(0, os.path.dirname(__file__))
-from build_data import Source, detect, partitions, text, tags, CODE_RE, COUNTRY, SEARCH  # noqa: E402
+from build_data import Source, detect, partitions, text, tags, pick, country_field, CODE_RE, COUNTRY, SEARCH  # noqa: E402
 
 FIELDS = ('code,product_name,product_name_pl,brands,quantity,categories_tags,ingredients_n,ingredients_text,ingredients_text_pl,'
-          'nutriments,image_front_url,image_ingredients_url,image_nutrition_url,states_tags,unique_scans_n,last_modified_t,completeness')
+          'nutriments,image_front_url,image_ingredients_url,image_nutrition_url,states_tags,unique_scans_n,last_modified_t,completeness,'
+          'categories,states')  # nowe nazwy pól wyszukiwarki (12.2026)
 MAIN_NUT = ('energy-kcal_100g', 'energy_100g', 'fat_100g', 'carbohydrates_100g', 'proteins_100g', 'salt_100g', 'sugars_100g')
 # Kolumna → (opis, czy brakuje: funkcja produktu i stanów)
 CHECKS = [
     ('brak_nazwa', 'nazwa', lambda h, s: not (text(h.get('product_name_pl')) or text(h.get('product_name'))) or 'en:product-name-to-be-completed' in s),
     ('brak_marka', 'marka', lambda h, s: not text(h.get('brands')) or 'en:brands-to-be-completed' in s),
     ('brak_ilosc', 'ilość/gramatura', lambda h, s: not text(h.get('quantity')) or 'en:quantity-to-be-completed' in s),
-    ('brak_kategoria', 'kategoria', lambda h, s: not tags(h.get('categories_tags')) or 'en:categories-to-be-completed' in s),
+    ('brak_kategoria', 'kategoria', lambda h, s: not tags(pick(h, 'categories_tags', 'categories')) or 'en:categories-to-be-completed' in s),
     ('brak_sklad', 'skład', lambda h, s: (not (h.get('ingredients_n') or text(h.get('ingredients_text_pl'), 20) or text(h.get('ingredients_text'), 20))) or 'en:ingredients-to-be-completed' in s),
     ('brak_wartosci', 'wartości odżywcze', lambda h, s: not any(isinstance((h.get('nutriments') or {}).get(k), (int, float)) for k in MAIN_NUT) or 'en:nutrition-facts-to-be-completed' in s),
     ('brak_foto_przod', 'zdjęcie przodu', lambda h, s: not text(h.get('image_front_url'), 400) or 'en:front-photo-to-be-selected' in s),
@@ -37,7 +38,7 @@ def row(h):
     code = str(h.get('code') or '')
     if not CODE_RE.match(code):
         return None
-    st = set(tags(h.get('states_tags'), 80))
+    st = set(tags(pick(h, 'states_tags', 'states'), 80))
     miss = [(k, label) for k, label, f in CHECKS if f(h, st)]
     if not miss:
         return None
@@ -55,7 +56,7 @@ def row(h):
 
 
 def fetch(src, log=print):
-    base_q = f'countries_tags:"{COUNTRY}"'
+    base_q = f'{country_field(src)}:"{COUNTRY}"'
     total = detect(src, base_q)
     log(f'Produktów w Polsce: {total}; strona: {src.page_max}')
     parts = partitions(src, base_q)
@@ -65,7 +66,7 @@ def fetch(src, log=print):
         for h in hits:
             if isinstance(h, dict):
                 seen += 1
-                with_states += 1 if tags(h.get('states_tags')) else 0
+                with_states += 1 if tags(pick(h, 'states_tags', 'states')) else 0
                 r = row(h)
                 if r:
                     rows.append(r)

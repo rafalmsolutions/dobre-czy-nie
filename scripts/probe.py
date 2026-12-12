@@ -3,24 +3,26 @@
 i sprawdzenie, czy Open Food Facts odczytuje tekst ze zdjęcia tabeli wartości odżywczych."""
 import json, os, sys, urllib.request, urllib.parse
 sys.path.insert(0, os.path.dirname(__file__))
-from build_data import Source, detect, partitions, SEARCH, UA  # noqa: E402
+from build_data import Source, detect, partitions, country_field, SEARCH, UA  # noqa: E402
 
 src = Source(SEARCH, 0.2, 1000)
 out = {}
+CF = country_field(src)  # 12.2026: countries_tags → countries
+out['pole_kraju'] = CF
 def exact(q):
     try:
         detect(src, q)
         return sum(n for _, n in partitions(src, q))
     except Exception as e:
         return f'błąd: {e}'
-out['poland'] = exact('countries_tags:"en:poland"')
+out['poland'] = exact(f'{CF}:"en:poland"')
 out['590'] = exact('code:590*')
-for q in ['code:5901* AND NOT countries_tags:"en:poland"', 'code:5901* AND -countries_tags:"en:poland"', 'code:5901*', 'code:5901* AND countries_tags:"en:poland"']:
+for q in [f'code:5901* AND NOT {CF}:"en:poland"', f'code:5901* AND -{CF}:"en:poland"', 'code:5901*', f'code:5901* AND {CF}:"en:poland"']:
     out[q] = src.count(q)
-out['590 bez PL'] = exact('code:590* AND NOT countries_tags:"en:poland"')
+out['590 bez PL'] = exact(f'code:590* AND NOT {CF}:"en:poland"')
 # Najpopularniejsze z polskim kodem bez oznaczenia „Polska”
-d = src.get('code:590* AND NOT countries_tags:"en:poland"', size=20, fields='code,product_name,brands,unique_scans_n,countries_tags')
-out['przyklady'] = [(h.get('code'), h.get('product_name'), h.get('brands'), h.get('unique_scans_n'), (h.get('countries_tags') or [])[:3]) for h in d.get('hits', [])]
+d = src.get(f'code:590* AND NOT {CF}:"en:poland"', size=20, fields='code,product_name,brands,unique_scans_n,countries_tags,countries')
+out['przyklady'] = [(h.get('code'), h.get('product_name'), h.get('brands'), h.get('unique_scans_n'), (h.get('countries_tags') or h.get('countries') or [])[:3]) for h in d.get('hits', [])]
 
 def get(url, n=600):
     try:

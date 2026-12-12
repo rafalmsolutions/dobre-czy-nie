@@ -26,7 +26,12 @@ CAT_MAX = 200         # produktów w pliku kategorii
 CAT_MIN = 5           # kategorie z mniejszą liczbą produktów pomijamy (za mało do porównania)
 FIELDS = ('code,product_name,product_name_pl,brands,quantity,image_front_small_url,image_front_url,nutriscore_grade,'
           'nova_group,ingredients_tags,ingredients_n,allergens_tags,traces_tags,ingredients_analysis_tags,labels_tags,'
-          'nutriments,categories_tags,categories,stores,unique_scans_n,states_tags,lang')
+          'nutriments,categories_tags,categories,stores,unique_scans_n,states_tags,lang,'
+          # 12.2026: wyszukiwarka zmieniła nazwy pól (categories_tags → categories, labels_tags → labels itd.).
+          # Prosimy o obie nazwy: nieznane pola na liście „fields” wyszukiwarka po prostu pomija.
+          'labels,allergens,traces,states')
+# Pole kraju w zapytaniach: najpierw nowa nazwa, potem stara (wyszukiwarka odrzuca zapytanie z nieznanym polem).
+COUNTRY_FIELDS = ('countries', 'countries_tags')
 NUTRIMENTS = ['energy-kcal_100g', 'fat_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'proteins_100g',
               'fiber_100g', 'carbohydrates_100g', 'alcohol_100g', 'sodium_100g']  # sodium_100g tylko bez salt_100g
 CODE_RE = re.compile(r'^\d{8,14}$')
@@ -114,6 +119,30 @@ def partitions(src, base_q, prefix='', depth=0):
     return out
 
 
+def country_field(src):
+    """Nazwa pola kraju, którą przyjmuje wyszukiwarka i która daje wyniki dla Polski."""
+    errors, accepted = [], []
+    for f in COUNTRY_FIELDS:
+        try:
+            if src.count(f'{f}:"{COUNTRY}"')[0] > 0:
+                return f
+            accepted.append(f)
+        except HttpError as e:
+            errors.append(f'{f}: {e}')
+    if accepted:  # pole istnieje, ale wyników brak – dalej zatrzyma nas próg --min-products
+        return accepted[0]
+    raise RuntimeError('Wyszukiwarka nie przyjmuje żadnej znanej nazwy pola kraju: ' + '; '.join(errors))
+
+
+def pick(h, *keys):
+    """Pierwsza niepusta lista spośród pól o starej i nowej nazwie (np. categories_tags, categories)."""
+    for k in keys:
+        v = h.get(k)
+        if isinstance(v, list) and v:
+            return v
+    return []
+
+
 def text(v, n=200):
     if isinstance(v, list):
         v = ', '.join(str(x) for x in v if isinstance(x, (str, int, float)))
@@ -155,10 +184,12 @@ def compact(h):
         'nutriscore_grade': text(h.get('nutriscore_grade'), 20), 'nova_group': nova if isinstance(nova, int) and 1 <= nova <= 4 else None,
         # Dodatki E z listy składników; gdy składu brak – „nie wiadomo” (null).
         'additives_tags': [t for t in ing if re.match(r'^en:e\d{3}', t)] if (ing or h.get('ingredients_n')) else None,
-        'allergens_tags': tags(h.get('allergens_tags')), 'traces_tags': tags(h.get('traces_tags')),
-        'ingredients_analysis_tags': tags(h.get('ingredients_analysis_tags')), 'labels_tags': tags(h.get('labels_tags')),
-        'nutriments': nut, 'categories_hierarchy': [t for t in tags(h.get('categories_tags'), 60) if TAG_RE.match(t)],
-        'categories': text(h.get('categories'), 300),
+        'allergens_tags': tags(pick(h, 'allergens_tags', 'allergens')), 'traces_tags': tags(pick(h, 'traces_tags', 'traces')),
+        'ingredients_analysis_tags': tags(pick(h, 'ingredients_analysis_tags', 'ingredients_analysis')),
+        'labels_tags': tags(pick(h, 'labels_tags', 'labels')),
+        'nutriments': nut, 'categories_hierarchy': [t for t in tags(pick(h, 'categories_tags', 'categories'), 60) if TAG_RE.match(t)],
+        # Nazwy kategorii po ludzku (tekst). W nowej wyszukiwarce „categories” to lista tagów – wtedy pomijamy.
+        'categories': text(h.get('categories'), 300) if isinstance(h.get('categories'), str) else '',
         'stores': [s.strip()[:40] for s in stores if isinstance(s, str) and s.strip()][:10],
     }
     # Puste pola usuwamy, żeby pliki były mniejsze.
@@ -167,7 +198,8 @@ def compact(h):
 
 # Produkty z polskim kodem (590…), którym w bazie brakuje oznaczenia „Polska” (ok. 12,6 tys. w X 2026).
 # Bierzemy tylko te opisane po polsku (język produktu „pl” albo polska nazwa), żeby na listach nie było francuskich nazw.
-PL_CODE_Q = f'code:590* AND NOT countries_tags:"{COUNTRY}"'
+def pl_code_q(field='countries'):
+    return f'code:590* AND NOT {field}:"{COUNTRY}"'
 
 
 def polish_described(h):
@@ -195,13 +227,15 @@ def name_candidate(h):
 
 
 def fetch_all(src, limit=None, log=print, states=None, names=None):
-    base_q = f'countries_tags:"{COUNTRY}"'
+    field = country_field(src)
+    base_q = f'{field}:"{COUNTRY}"'
     total = detect(src, base_q)
-    log(f'Produktów w Polsce (wg wyszukiwarki): {total}; strona: {src.page_max}; prefiks: {src.prefix_style}')
+    log(f'Produktów w Polsce (wg wyszukiwarki): {total}; pole kraju: {field}; strona: {src.page_max}; prefiks: {src.prefix_style}')
     parts = partitions(src, base_q)
     log(f'Części zapytania: {len(parts)}, produktów razem: {sum(n for _, n in parts)}')
     try:
-        extra = partitions(src, PL_CODE_Q)
+        extra_q = pl_code_q(field)
+        extra = partitions(src, extra_q)
     except Exception as e:  # dodatek: przy kłopocie z wyszukiwarką publikujemy samą Polskę
         log(f'Polskie kody bez oznaczenia „Polska”: pominięte ({e})')
         extra = []
@@ -209,7 +243,7 @@ def fetch_all(src, limit=None, log=print, states=None, names=None):
     products, pop = {}, {}
     added = 0
     for q, n in parts + [(q, n) for q, n in extra]:
-        is_extra = q.startswith(PL_CODE_Q)
+        is_extra = bool(extra) and q.startswith(extra_q)
         try:
             d = src.get(q, size=src.page_max, fields=FIELDS)
             hits = d.get('hits') or []
@@ -236,7 +270,7 @@ def fetch_all(src, limit=None, log=print, states=None, names=None):
                 pop[p['code']] = scans
                 added += 1 if is_extra else 0
                 if states is not None:
-                    k = needs(set(tags(h.get('states_tags'), 80)), polish_described(h))
+                    k = needs(set(tags(pick(h, 'states_tags', 'states'), 80)), polish_described(h))
                     if k:
                         states[p['code']] = k
         if limit and len(products) >= limit:

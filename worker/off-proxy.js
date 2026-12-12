@@ -30,7 +30,7 @@ const CAT_TTL = 24 * 3600, SEARCH_TTL = 12 * 3600;
 const STORE_NAMES = { biedronka: 'Biedronka', lidl: 'Lidl', aldi: 'Aldi', kaufland: 'Kaufland', auchan: 'Auchan', carrefour: 'Carrefour', netto: 'Netto', dino: 'Dino', stokrotka: 'Stokrotka', zabka: 'Żabka', lewiatan: 'Lewiatan', polomarket: 'Polomarket', intermarche: 'Intermarché', rossmann: 'Rossmann', hebe: 'Hebe', spar: 'Spar',
   leclerc: 'E.Leclerc', spolem: 'Społem', mila: 'Mila', globus: 'Globus', delikatesycentrum: 'Delikatesy Centrum', topaz: 'Topaz', chatapolska: 'Chata Polska', groszek: 'Groszek', freshmarket: 'Freshmarket', makro: 'Makro', selgros: 'Selgros', dealz: 'Dealz' };
 const storeLabel = v => STORE_NAMES[String(v || '').toLowerCase()] || '';
-const CAT_FIELDS = 'code,product_name,product_name_pl,brands,quantity,image_front_small_url,image_front_url,nutriscore_grade,nova_group,ingredients_tags,ingredients_n,allergens_tags,traces_tags,ingredients_analysis_tags,labels_tags,nutriments,categories_tags,categories,stores';
+const CAT_FIELDS = 'code,product_name,product_name_pl,brands,quantity,image_front_small_url,image_front_url,nutriscore_grade,nova_group,ingredients_tags,ingredients_n,allergens_tags,traces_tags,ingredients_analysis_tags,labels_tags,nutriments,categories_tags,categories,stores,labels,allergens,traces';
 // Pełne dane produktów dla list (te same pola co ekran produktu w aplikacji, core.js FIELDS).
 const DET_FIELDS = 'code,traces_tags,ingredients_analysis_tags,labels_tags,categories,product_name,product_name_pl,generic_name,generic_name_pl,brands,quantity,image_front_small_url,image_front_url,image_url,nutriscore_grade,nova_group,additives_tags,allergens_tags,ingredients_text,ingredients_text_pl,nutriments,categories_tags,categories_hierarchy,stores';
 const DET_MAX = 40, DET_TTL = 3 * 24 * 3600;
@@ -400,21 +400,34 @@ async function category(tag, env) {
   const key = new Request('https://cache.dcn/category/' + tag);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   if (cache) { const hit = await cache.match(key); if (hit) return { status: 200, body: await hit.text() }; }
-  const q = `categories_tags:"${tag}" AND countries_tags:"en:poland"`;
   const headers = { 'User-Agent': `${APP_NAME}/1.0 (${env.CONTACT_EMAIL || 'rafalmsolutions@gmail.com'})`, Accept: 'application/json' };
-  let j = null, status = 0;
-  for (let attempt = 0; attempt < 2 && !j; attempt++) {
-    try {
-      const r = await fetch(`${SEARCH}?q=${encodeURIComponent(q)}&page_size=200&sort_by=-unique_scans_n&fields=${CAT_FIELDS}`, { headers });
-      status = r.status;
-      if (r.ok) j = await r.json().catch(() => null);
-    } catch (e) { status = 0; }
-  }
-  if (!j || !Array.isArray(j.hits)) return { status: 502, body: JSON.stringify({ ok: false, error: 'search', upstream: status }) };
+  const { j, status } = await searchHits([`categories:"${tag}" AND countries:"en:poland"`, `categories_tags:"${tag}" AND countries_tags:"en:poland"`],
+    `page_size=200&sort_by=-unique_scans_n&fields=${CAT_FIELDS}`, headers);
+  if (!j) return { status: 502, body: JSON.stringify({ ok: false, error: 'search', upstream: status }) };
   const products = j.hits.filter(h => h && /^\d{6,14}$/.test(String(h.code || ''))).map(compact);
   const body = JSON.stringify({ ok: true, tag, count: j.count, at: new Date().toISOString(), products });
   if (cache && products.length) await cache.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${CAT_TTL}` } }));
   return { status: 200, body };
+}
+/* Zapytanie do wyszukiwarki z jedną ponowną próbą przy awarii. 12.2026: wyszukiwarka zmieniła nazwy pól
+   (countries_tags → countries, categories_tags → categories). Pytamy najpierw nowymi nazwami; gdy wyszukiwarka
+   odrzuci zapytanie (HTTP 400) albo nic nie znajdzie, pytamy starymi. Wynik: { j, status }, j = null przy błędzie. */
+async function searchHits(queries, params, headers) {
+  let status = 0, empty = null;
+  for (const q of queries) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      let j = null;
+      try {
+        const r = await fetch(`${SEARCH}?q=${encodeURIComponent(q)}&${params}`, { headers });
+        status = r.status;
+        if (r.ok) j = await r.json().catch(() => null);
+      } catch (e) { status = 0; }
+      if (j && Array.isArray(j.hits)) { if (j.hits.length) return { j, status }; empty = j; break; }
+      if (status === 400) break;
+    }
+    if (!empty && status !== 400) break; // awaria wyszukiwarki: druga nazwa pól nic nie zmieni
+  }
+  return { j: empty, status };
 }
 /* Zapytanie do wyszukiwania: małe litery, tylko litery (także polskie), cyfry i spacje, najwyżej 6 słów i 60 znaków. */
 function cleanQuery(v) {
@@ -424,17 +437,11 @@ async function search(q, env) {
   const key = new Request('https://cache.dcn/search/' + encodeURIComponent(q));
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   if (cache) { const hit = await cache.match(key); if (hit) return { status: 200, body: await hit.text() }; }
-  const query = q.split(' ').join(' AND ') + ' AND countries_tags:"en:poland"';
+  const words = q.split(' ').join(' AND ');
   const headers = { 'User-Agent': `${APP_NAME}/1.0 (${env.CONTACT_EMAIL || 'rafalmsolutions@gmail.com'})`, Accept: 'application/json' };
-  let j = null, status = 0;
-  for (let attempt = 0; attempt < 2 && !j; attempt++) {
-    try {
-      const r = await fetch(`${SEARCH}?q=${encodeURIComponent(query)}&langs=pl,en&page_size=100&fields=${CAT_FIELDS}`, { headers });
-      status = r.status;
-      if (r.ok) j = await r.json().catch(() => null);
-    } catch (e) { status = 0; }
-  }
-  if (!j || !Array.isArray(j.hits)) return { status: 502, body: JSON.stringify({ ok: false, error: 'search', upstream: status }) };
+  const { j, status } = await searchHits([words + ' AND countries:"en:poland"', words + ' AND countries_tags:"en:poland"'],
+    `langs=pl,en&page_size=100&fields=${CAT_FIELDS}`, headers);
+  if (!j) return { status: 502, body: JSON.stringify({ ok: false, error: 'search', upstream: status }) };
   const products = j.hits.filter(h => h && /^\d{6,14}$/.test(String(h.code || ''))).map(compact);
   const body = JSON.stringify({ ok: true, q, count: j.count, products });
   if (cache) await cache.put(key, new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${SEARCH_TTL}` } }));
@@ -460,14 +467,17 @@ function compact(h) {
   const nutriments = {};
   NUTRIMENTS.forEach(k => { const v = Number(n[k]); if (n[k] !== undefined && n[k] !== null && n[k] !== '' && isFinite(v)) nutriments[k] = v; });
   const ing = arr(h.ingredients_tags);
+  const tagList = (...keys) => { for (const k of keys) { const a = arr(h[k]); if (a.length) return a; } return []; }; // stara albo nowa nazwa pola
   return {
     code: String(h.code), product_name: str(h.product_name_pl) || str(h.product_name), brands: str(Array.isArray(h.brands) ? h.brands.join(', ') : h.brands), quantity: str(h.quantity),
     image_front_small_url: str(h.image_front_small_url), image_front_url: str(h.image_front_url),
     nutriscore_grade: str(h.nutriscore_grade).slice(0, 20), nova_group: Number.isInteger(h.nova_group) ? h.nova_group : null,
     // Dodatki E bierzemy z listy składników; gdy składników brak, zostawiamy „nie wiadomo” (null).
     additives_tags: ing.length || h.ingredients_n ? ing.filter(t => /^en:e\d{3}/.test(t)) : null,
-    allergens_tags: arr(h.allergens_tags), traces_tags: arr(h.traces_tags), ingredients_analysis_tags: arr(h.ingredients_analysis_tags), labels_tags: arr(h.labels_tags),
-    nutriments, categories_hierarchy: arr(h.categories_tags), categories: str(h.categories),
+    allergens_tags: tagList('allergens_tags', 'allergens'), traces_tags: tagList('traces_tags', 'traces'),
+    ingredients_analysis_tags: tagList('ingredients_analysis_tags', 'ingredients_analysis'), labels_tags: tagList('labels_tags', 'labels'),
+    // W nowej wyszukiwarce „categories” to lista tagów, nie tekst – wtedy str() daje pusty tekst.
+    nutriments, categories_hierarchy: tagList('categories_tags', 'categories'), categories: str(h.categories),
     stores: (Array.isArray(h.stores) ? h.stores : typeof h.stores === 'string' ? h.stores.split(',') : []).map(x => String(x).trim().slice(0, 40)).filter(Boolean).slice(0, 10)
   };
 }

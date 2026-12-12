@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Test skryptu build_data.py na podmienionej wyszukiwarce (bez internetu).
 Wyszukiwarka testowa naśladuje prawdziwą: liczy dokładnie tylko do 10 000 wyników,
-odrzuca za duże strony (HTTP 422) i obsługuje prefiks kodu (code:590*)."""
+odrzuca za duże strony (HTTP 422) i obsługuje prefiks kodu (code:590*).
+Dwa tryby: stara wyszukiwarka (countries_tags, categories_tags…; pole „countries” istnieje, ale daje 0 wyników)
+i nowa z 12.2026 (countries, categories, labels, allergens, traces, states; stare nazwy w zapytaniu → HTTP 400)."""
 import json, os, random, re, shutil, sys, tempfile, threading, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -31,8 +33,20 @@ for k, p in enumerate([p for p in DB if p['categories_tags'] == ['en:only-few']]
 DB = list({p['code']: p for p in DB}.values())
 
 
+NEW_NAMES = {'categories_tags': 'categories', 'allergens_tags': 'allergens', 'traces_tags': 'traces', 'labels_tags': 'labels', 'states_tags': 'states'}
+
+
+def as_new_index(p):
+    """Produkt tak, jak zwraca go nowa wyszukiwarka: nowe nazwy pól, sklepy jako tagi (stores_tags)."""
+    out = {NEW_NAMES.get(k, k): v for k, v in p.items()}
+    if out.get('stores'):
+        out['stores'] = [x.lower() for x in out['stores']]
+    return out
+
+
 class H(BaseHTTPRequestHandler):
     calls = 0
+    new = False
 
     def log_message(self, *a):
         pass
@@ -41,15 +55,23 @@ class H(BaseHTTPRequestHandler):
         H.calls += 1
         qs = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
         q = qs['q'][0]
+        if H.new and re.search(r'\b(countries|categories|states)_tags:', q):
+            self.send_response(400); self.end_headers()
+            self.wfile.write(b'{"errors":[{"title":"QueryCheckError","description":"Search field \'countries_tags\' not found in index config"}]}'); return
         size = int(qs.get('page_size', ['10'])[0])
         if size > 500:
             self.send_response(422); self.end_headers(); self.wfile.write(b'{"detail":"page_size too large"}'); return
         pres = re.findall(r'code:(\d+)\*', q)  # „code:590* AND … AND code:5901*” → kod musi pasować do każdego prefiksu
         hits = [p for p in DB if all(p['code'].startswith(x) for x in pres)]
-        if 'NOT countries_tags' in q:  # produkty bez oznaczenia „Polska” (co dziewiąty: opis po francusku)
+        cf = 'countries' if H.new else 'countries_tags'
+        if not H.new and re.search(r'\bcountries:', q):  # stara wyszukiwarka: pole „countries” puste (błąd w jej konfiguracji)
+            hits = []
+        elif f'NOT {cf}:' in q:  # produkty bez oznaczenia „Polska” (co dziewiąty: opis po francusku)
             hits = [p for p in hits if p.get('lang') == 'fr']
-        elif 'countries_tags' in q:
+        elif f'{cf}:' in q:
             hits = [p for p in hits if p.get('lang') != 'fr']
+        if H.new:
+            hits = [as_new_index(p) for p in hits]
         n = len(hits)
         fields = qs.get('fields', [''])[0].split(',')
         body = {'hits': [{k: v for k, v in p.items() if k in fields} for p in hits[:size]],
@@ -114,6 +136,22 @@ t('polski kod bez „Polska”: tylko po polsku', B.polish_described({'lang': 'p
 cat_st = B.store_catalog({'1': {'stores': ['Lidl', 'Społem PSS']}, '2': {'stores': ['lidl ', 'spolem pss', 'http://x.pl']}, '3': {'stores': ['Żabka']}})
 t('sklepy: łączenie pisowni, liczba produktów, bez adresów i pojedynczych', [(x['key'], x['n']) for x in cat_st] == [('lidl', 2), ('spolempss', 2)] and cat_st[0]['name'] == 'Lidl', cat_st)
 t('sklepy: plik stores.json w kopii', os.path.exists(os.path.join(out, 'stores.json')))
+# Nowa wyszukiwarka (12.2026): nowe nazwy pól – kopia ma wyjść taka sama jak ze starej.
+H.new = True
+out2 = tempfile.mkdtemp()
+rc3 = B.main(['--out', out2, '--base', f'http://127.0.0.1:{srv.server_port}/search', '--pause', '0', '--min-products', '100', '--prev-hist', '', '--hist-url', ''])
+t('nowe nazwy pól: exit 0', rc3 == 0, rc3)
+meta2 = json.load(open(os.path.join(out2, 'meta.json')))
+t('nowe nazwy pól: tyle samo produktów i kategorii', (meta2['products'], meta2['categories']) == (meta['products'], meta['categories']), (meta2, meta))
+y2 = json.load(open(os.path.join(out2, 'c', 'en_yogurts.json')))
+t('nowe nazwy pól: kategoria z hierarchią', y2['count'] == y['count'] and all(x['categories_hierarchy'] == ['en:dairies', 'en:yogurts'] for x in y2['products']), y2['count'])
+t('nowe nazwy pól: lista tagów nie trafia do nazwy kategorii', all('categories' not in x for x in y2['products']))
+t('nowe nazwy pól: alergeny', all(x.get('allergens_tags') == ['en:milk'] for x in y2['products']))
+mis2 = json.load(open(os.path.join(out2, 'uzupelnij.json')))
+t('nowe nazwy pól: misje ze stanów', mis2['count'] == mis['count'], (mis2['count'], mis['count']))
+t('nowe nazwy pól: sklepy', any(x.get('stores') == ['lidl'] for f in os.listdir(os.path.join(out2, 'p'))[:20] for x in json.load(open(os.path.join(out2, 'p', f))).values()))
+shutil.rmtree(out2)
+H.new = False
 # Pusta wyszukiwarka nie może opublikować pustej kopii.
 saved = DB[:]; DB.clear()
 rc2 = B.main(['--out', tempfile.mkdtemp(), '--base', f'http://127.0.0.1:{srv.server_port}/search', '--pause', '0', '--prev-hist', '', '--hist-url', ''])
