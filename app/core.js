@@ -3,7 +3,7 @@
 
 const OFF = 'https://world.openfoodfacts.org';
 const OBF = 'https://world.openbeautyfacts.org';
-const FIELDS = 'code,traces_tags,ingredients_analysis_tags,labels_tags,categories,product_name,product_name_pl,generic_name,generic_name_pl,brands,quantity,image_front_small_url,image_front_url,image_url,image_ingredients_url,image_nutrition_url,nutriscore_grade,nova_group,additives_tags,allergens_tags,ingredients_text,ingredients_text_pl,nutriments,categories_tags,categories_hierarchy,unique_scans_n';
+const FIELDS = 'code,traces_tags,ingredients_analysis_tags,labels_tags,categories,product_name,product_name_pl,generic_name,generic_name_pl,brands,quantity,image_front_small_url,image_front_url,image_url,image_ingredients_url,image_nutrition_url,nutriscore_grade,nova_group,additives_tags,allergens_tags,ingredients_text,ingredients_text_pl,nutriments,categories_tags,categories_hierarchy,unique_scans_n,last_modified_t';
 const ZXING_URLS = ['https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js', 'https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js', 'https://cdn.jsdelivr.net/npm/@zxing/library@0.20.0/umd/index.min.js'];
 const TESSERACT_URL = 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js';
 
@@ -244,6 +244,7 @@ function normalizeProduct(p, source) {
     analysis: Array.isArray(p.ingredients_analysis_tags) ? p.ingredients_analysis_tags : [], labels: Array.isArray(p.labels_tags) ? p.labels_tags : [],
     categoryName: String(p.categories || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '', ingredients,
     ingOk: p.ing_ok === 1,
+    modAt: Number(p.last_modified_t) > 1e9 ? Number(p.last_modified_t) * 1000 : null, // kiedy ostatnio zmieniono wpis w bazie
     drink: cats.includes('en:beverages') && !cats.includes('en:dairies'),
     category: cats[cats.length - 1] || '', categories: cats.filter(x => typeof x === 'string').slice(0, 30),
     nutriments: {

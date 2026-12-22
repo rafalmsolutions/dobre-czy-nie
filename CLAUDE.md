@@ -34,7 +34,7 @@ Właściciel: Rafał Mokrowiecki. **Pełny opis projektu, danych, wdrożenia i m
 ## Czego nie robić bez zgody właściciela
 - Nie wysyłaj danych użytkownika (profil, alergie, domownicy, historia, listy) na żaden serwer – zostają w telefonie (localStorage `dcn-*`).
   Tak obiecuje polityka prywatności (`privacy.html`) i deklaracja w Google Play. Każda nowa wysyłka danych = zmiana polityki i formularza w Play.
-- Nie dodawaj trybu ciemnego (`color-scheme: only light` zostaje), reklam, kont ani narzędzi śledzących.
+- Nie dodawaj reklam, kont ani narzędzi śledzących. Tryb ciemny jest tylko w nowym wyglądzie (`app/n.css`, zgoda właściciela 22.12.2026); stare ekrany zostają jasne (`color-scheme: only light`).
 - Nie zmieniaj zasady „wynik rodziny = najsłabszy wynik osoby, nie średnia”.
 - Nie dodawaj kart ani nagród za alkohol (ocena treści w Play: PEGI 3).
 - Spokojny język: „na co dzień”, „od czasu do czasu”, nie „szkodliwe”. Ocena jest informacyjna, nie medyczna.

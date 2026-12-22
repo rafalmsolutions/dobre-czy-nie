@@ -50,6 +50,7 @@ repozytorium https://github.com/rafalmsolutions/dobre-czy-nie (publiczne). Tam, 
     ui-complete.js        uzupełnianie brakujących danych
     ui-compare.js         porównanie i wyszukiwarka
     ui-main.js            obsługa kliknięć (data-act), formularzy i klawiatury
+    ui-n.js, n.css, img/n/  NOWY WYGLĄD (3.0.36): skaner i odpowiedź; działa tylko po wejściu z linku ?wyglad=nowy (klucz dcn-look) albo przy newLook: true w config.js
     sw.js                 service worker aplikacji (VERSION = 'lupka-3.0.12')
     manifest.webmanifest, achievements.json, icon*.png, sfx/*.mp3 (CC0), img/cat/*.webp (zdjęcia kategorii)
   d/                      stary adres (przekierowanie)
@@ -154,7 +155,7 @@ Na serwerze dochodzi katalog **`data/`**, którego nie ma w repozytorium – two
 - **Bez frameworka i bez kroku budowania**: zwykłe pliki JS ładowane po kolei w `app/index.html`, globalny obiekt `App` (w plikach `A`).
 - **Dane użytkownika zostają w telefonie** (localStorage z prefiksem `dcn-`, bez kont). Nie wysyłać profilu, alergii, domowników ani
   historii na żaden serwer – tak obiecuje polityka prywatności i deklaracja „Bezpieczeństwo danych” w Google Play.
-- **Tylko jasny motyw** (`color-scheme: only light`). Właściciel nie chce trybu ciemnego.
+- **Stare ekrany: tylko jasny motyw** (`color-scheme: only light`). Nowy wygląd (`app/n.css`) ma też ciemny, według ustawienia telefonu (zgoda właściciela 22.12.2026).
 - **Wynik rodziny = najsłabszy wynik osoby, nie średnia.**
 - **Alergia (3.0.35)**: osoba z alergenem albo dietą bezglutenową nigdy nie dostaje „pasuje” ani zieleni. Bez pełnego składu po polsku: „nie wiemy”.
   Ze składem: „nie widać …, sprawdź etykietę” (`matchProfile` → `ask`, `unkAllergy` w `app/core.js`; `st: 'ask'` w `app/family.js`).

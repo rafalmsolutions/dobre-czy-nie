@@ -16,6 +16,20 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowy wygląd skanera i odpowiedzi, na razie tylko z linku (22.12.2026, wersja 3.0.36)
+
+Dla wszystkich aplikacja wygląda jak dotąd. Nowy wygląd widzi tylko osoba, która otworzy link https://lupka.app/app/?wyglad=nowy. Powrót: „⋯” na ekranie odpowiedzi → „Wróć do starego wyglądu” albo link z `?wyglad=stary`.
+
+- Skaner: kod widać w lupie, pod spodem „Wpisz cyfry spod kresek” i zdjęcie kodu.
+- Odpowiedź: jedno zdanie („Nie dla Kuby”, „Ślady orzechów”, „Nie wiemy”, „Nie widać przeszkód”) i kafel dla każdej osoby z powodem. Przy jednej osobie kafle mają powody zamiast imion. Bez procentów, punktów i kart.
+- „Dlaczego?” pokazuje składnik danej osoby zaznaczony w składzie. Dalej pełny skład i wartości.
+- „Sprawdzam etykietę”: słowa do znalezienia na opakowaniu. Sprawdzenie pamiętamy pół roku, chyba że wpis w bazie się zmieni.
+- Zamiennik widać na przycisku, a zamianę można cofnąć. „Do koszyka” odhacza produkt na liście.
+- Nieznany produkt albo brak składu: zdjęcie składu czytane w telefonie, do sprawdzenia przed odpowiedzią, albo wpisanie ręczne z pytaniem o „może zawierać”.
+- Własne składniki z profilu są traktowane jak alergia („nie widać, sprawdź etykietę”).
+- Ciemny motyw według ustawienia telefonu, tylko na nowych ekranach. Zakupy, Start, Karty i Profil są jeszcze w starym wyglądzie.
+- Kod: `app/ui-n.js`, `app/n.css`, ikonki kategorii `app/img/n/`. Włączenie wszystkim: `newLook: true` w `app/config.js`. Test: `tests/e2e-d-nowy.mjs`.
+
 ## Alergia: „nie wiemy” zamiast „pasuje” (22.12.2026, wersja 3.0.35)
 
 - **Brak składu przy alergii:** „Nie wiemy, sprawdź etykietę”, bez procentu. Dawniej wystarczał inny alergen zaznaczony w bazie (np. mleko), żeby produkt „pasował” osobie z alergią na orzechy.

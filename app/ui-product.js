@@ -24,7 +24,8 @@
 
   async function openProduct(code) {
     const token = {}; pendingToken = token; cur = null;
-    screen(`${topbar('Szukam produktu…')}<div class="card stack" aria-busy="true"><p class="small muted">Kod <span class="mono">${esc(code)}</span></p><div class="row"><div class="sk" style="width:72px;height:72px"></div><div class="grow stack"><div class="sk" style="height:22px"></div><div class="sk" style="height:16px;width:60%"></div></div></div><div class="sk" style="height:140px"></div></div>`);
+    if (A.N && A.N.on) A.N.loading(code); // nowy wygląd (ui-n.js)
+    else screen(`${topbar('Szukam produktu…')}<div class="card stack" aria-busy="true"><p class="small muted">Kod <span class="mono">${esc(code)}</span></p><div class="row"><div class="sk" style="width:72px;height:72px"></div><div class="grow stack"><div class="sk" style="height:22px"></div><div class="sk" style="height:16px;width:60%"></div></div></div><div class="sk" style="height:140px"></div></div>`);
     const local = A.store.get('local', {})[code];
     // Równolegle: baza Open Food Facts na żywo (pełny skład) i nasza kopia (odpowiada od razu).
     // Gdy baza na żywo spóźnia się ponad 2,5 s, pokazujemy kopię i podmieniamy dane, kiedy baza odpowie.
@@ -85,7 +86,7 @@
   function mergeLocal(prod) {
     const local = A.store.get('local', {})[prod.code];
     if (!local) return prod;
-    if (!prod.ingredients && local.ingredients) { prod.ingredients = local.ingredients; prod.localIngr = true; }
+    if (!prod.ingredients && local.ingredients) { prod.ingredients = local.ingredients; prod.localIngr = true; prod.via = local.via || ''; prod.trSeen = local.trSeen || ''; }
     if (local.nutriments && !Object.values(prod.nutriments || {}).some(v => v != null) && Object.values(local.nutriments).some(v => v != null)) { prod.nutriments = Object.assign({}, local.nutriments); prod.localNut = true; }
     return prod;
   }
@@ -127,7 +128,7 @@
     cur = { prod, an, pm, local: !!opts.local, cached: !!opts.cached, snapshot: !!opts.snapshot, guess: null, rendered: true };
     if (!opts.local && !opts.cached) A.award('product_checked', { code: prod.code, category: prod.category });
     // Po 5 sprawdzonych produktach jeden raz pytamy o uwagi.
-    if (A.CFG.contactEmail && !A.store.get('askedFeedback', false) && (A.game.sets.product_checked || []).length >= 5) {
+    if (!(A.N && A.N.on) && A.CFG.contactEmail && !A.store.get('askedFeedback', false) && (A.game.sets.product_checked || []).length >= 5) {
       A.store.set('askedFeedback', true);
       setTimeout(() => A.toast('To już 5 sprawdzonych produktów. Co działa, a co nie?', `<a href="${A.feedbackHref()}">Napisz nam</a>`), 1500);
     }
@@ -216,6 +217,7 @@
       const up = Shelf.updateInfo(A.shelves, prod.code, { pct: pm.pct, fam: A.familyShort ? A.familyShort(prod, an, cur.fam) : null });
       if (up.changed) { A.shelves = up.state; A.saveShelves(); }
     }
+    if (A.N && A.N.on && A.N.product(cur)) return; // nowy wygląd (ui-n.js): ten sam wynik, inny ekran
     const parts = [topbar(added ? 'Produkt dodany przez Ciebie' : cur.local ? 'Skład wpisany przez Ciebie' : '', prod.kind === 'food' ? favBtn(prod) : ''), prodCard(prod, cur.guess === null ? null : pm)];
     // 3.0.3: dane wpisane w tym telefonie (bazy jeszcze ich nie ma) – stale widoczne, z możliwością powrotu do danych z bazy.
     if (!added && (cur.local || prod.localIngr || prod.localNut) && A.store.get('local', {})[prod.code]) parts.push(`<div class="panel local-note" id="localNote" role="note"><b>${prod.localNut && !prod.localIngr ? 'Wartości odżywcze' : 'Skład'} wpisany przez Ciebie</b><span>Zapisany tylko w tym telefonie i używany w ocenie zamiast brakujących danych z bazy.</span><button class="linkbtn small" type="button" data-act="local-clear">Usuń mój wpis i wróć do danych z bazy</button></div>`);
@@ -562,6 +564,11 @@
   function renderMissing(code, reason) {
     cur = { prod: { code }, missing: true, reason, rendered: true };
     Object.keys(photos).forEach(k => { if (photos[k] && photos[k].url) URL.revokeObjectURL(photos[k].url); photos[k] = null; });
+    if (A.N && A.N.on && A.N.missing(cur)) return; // nowy wygląd (ui-n.js)
+    drawMissing(code, reason);
+  }
+  A.redrawMissing = c => drawMissing(c.prod.code, c.reason);
+  function drawMissing(code, reason) {
     const err = A.ERR_TEXT[reason];
     const badChecksum = !err && !validBarcode(code);
     const proxy = !!A.CFG.offProxyUrl;
@@ -806,8 +813,13 @@
     const code = card.dataset.code, text = A.$('ingText').value.trim();
     const kind = card.querySelector('[aria-pressed="true"]').dataset.kind;
     if (text.length < 8) { A.$('ingMsg').textContent = 'Wpisz skład z opakowania, przynajmniej kilka składników.'; A.$('ingText').focus(); return; }
+    A.saveLocalIng({ code, kind, text, name: A.$('ingName').value.trim().slice(0, 80) });
+  };
+  /* Skład z telefonu (wpisany albo odczytany ze zdjęcia) i od razu odpowiedź. o: { code, kind, text, name, via: 'photo' | 'typed', trSeen: 'none' | 'unk' }. */
+  A.saveLocalIng = o => {
+    const code = o.code, kind = o.kind;
     const base = cur && cur.prod && cur.prod.code === code && !cur.missing ? cur.prod : {};
-    const prod = { code, kind, source: 'local', name: A.$('ingName').value.trim().slice(0, 80) || base.name || '', brand: base.brand || '', quantity: '', image: base.image || '', nutriscore: kind === 'food' ? base.nutriscore || '' : '', nova: kind === 'food' ? base.nova || null : null, additiveTags: null, allergens: base.allergens || [], traces: base.traces || [], analysis: [], labels: [], ingredients: text.slice(0, 5000), drink: false, category: '', categories: base.categories || [], nutriments: base.nutriments || {} };
+    const prod = { code, kind, source: 'local', name: o.name || base.name || '', brand: base.brand || '', quantity: '', image: base.image || '', nutriscore: kind === 'food' ? base.nutriscore || '' : '', nova: kind === 'food' ? base.nova || null : null, additiveTags: null, allergens: base.allergens || [], traces: base.traces || [], analysis: [], labels: [], ingredients: o.text.slice(0, 5000), drink: false, category: '', categories: base.categories || [], nutriments: base.nutriments || {}, via: o.via || '', trSeen: o.trSeen || '' };
     const local = A.store.get('local', {}); local[code] = prod;
     const keys = Object.keys(local); if (keys.length > 50) delete local[keys[0]];
     A.store.set('local', local);
