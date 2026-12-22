@@ -24,7 +24,7 @@ Zmiana tylko w nowym wyglądzie (link `?wyglad=nowy`).
 - Gdy czegoś jest dużo albo ocena składu jest poniżej 50, przycisk podaje lepszy produkt z tej samej kategorii z konkretem: „cukier 4,6 g zamiast 56,3 g”. Warunki: ocena co najmniej 50 i o 10 wyższa, wyraźnie mniej tego składnika, pasuje wszystkim.
 - „Ogólna ocena składu” jest widoczna zawsze, oprócz ostrzeżeń o alergii i śladach. W „Pełnym składzie” widać, z czego się składa (60/30/10%).
 - Gdy produkt nie łamie wykluczeń, ale ocena jest poniżej 50: „Pasuje, ale słaby skład”.
-- „Sprawdź etykietę” (alergia, w bazie nic nie widać) ma biały kafel z ramką i taki sam nagłówek. Dawniej jasnozielony i „Nie widać przeszkód”, co sugerowało, że jest w porządku. Zielenieje dopiero po potwierdzeniu etykiety.
+- „Sprawdź etykietę” (alergia, w bazie nic nie widać) ma biały kafel i taki sam nagłówek. Dawniej jasnozielony i „Nie widać przeszkód”, co sugerowało, że jest w porządku. Zielenieje dopiero po potwierdzeniu etykiety. Grube i przerywane ramki kafli usunięte (zostają przy zwiększonym kontraście w telefonie).
 - Kod: `noRules`, `wantsBetter`, `betterPick`, `scoreHtml`, `scoreCard` w `app/ui-n.js`.
 
 ## Więcej nazw alergenów w składzie (22.12.2026, wersja 3.0.37)
