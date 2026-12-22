@@ -190,3 +190,4 @@ body.n-dark .n-pick li .ns{background:#E3ECF6;--t:#10243E}
 @media (max-width:359px){.n .n-pick{padding:.9rem}.n-pick>.n-pic{width:5rem;height:5rem}.n .n-pick h2{font-size:1.4375rem}.n .n-others b{font-size:1rem}}
 .n-pick>.n-pic{position:relative;z-index:2}.n-pick h2:focus{outline:none}
 .n-ghost{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:1}.n-ghost.n-grow{inset:auto;z-index:1}.n.sub>.n-pick,.n.sub .n-swap{position:relative;z-index:2}.n.sub .n-foot{z-index:3}
+.n .n-none{margin:0;padding:.25rem .5rem;text-align:center;font-size:1.0625rem}

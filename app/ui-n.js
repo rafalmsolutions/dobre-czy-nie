@@ -389,7 +389,7 @@
     if (k === 'no') {
       const a = cur.nAlt, take = quiet('take', 'Weź mimo to');
       if (cur.swapFrom) return btn('unswap', 'Cofnij zamianę') + foot2(take);
-      return (a === undefined ? wait('Szukam zamiennika…') : a ? swapBtn(altWhy(cur)) : '') + foot2(take);
+      return (a === undefined ? wait('Szukam zamiennika…') : a ? swapBtn(altWhy(cur)) : cur.prod.kind === 'food' ? '<p class="n-none">Nie znaleźliśmy zamiennika.</p>' : '') + foot2(take);
     }
     if (k === 'trace') return (undo ? btn('unswap', 'Cofnij zamianę') : '') + foot2(quiet('take', 'Biorę mimo śladów'));
     if (wantsBetter(cur, ppl) && cur.nAlt !== null) {
@@ -458,10 +458,17 @@
   const known = x => A.isFav(x.code) ? 'fav' : ((A.store.get('d-bought', {}) || {})[x.code] || {}).n >= 1 ? 'bought' : '';
   const stems = x => { const br = fold(x.brand || '').split(/[^a-z0-9]+/); return fold(x.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 5 && !br.includes(w)).map(w => w.slice(0, 5)); };
   const alike = (p, x, nar) => { const own = (p.categories || []).slice(-1)[0], s = stems(p); return (!!own && own !== nar && (x.categories || []).includes(own)) || stems(x).some(w => s.includes(w)); };
-  const tiered = (cur, pick, nar) => l => {
-    const p = cur.prod, was = cur.an.score, fine = x => { const s = analyze(x).score; return s != null && (s >= 50 || (was != null && s >= was)); };
-    return pick(l.filter(x => known(x))) || pick(l.filter(x => A.inMyStore(x) && fine(x))) || pick(l.filter(x => alike(p, x, nar) && fine(x))) || pick(l);
-  };
+  /* Ocena każdego produktu raz, porcjami, żeby ekran nie zamierał na długiej kategorii. pick([x]) = wynik jednego produktu albo null. */
+  async function ranked(cur, list, pick, nar) {
+    const p = cur.prod, was = cur.an.score, out = []; let t0 = performance.now();
+    for (const x of list) {
+      if (performance.now() - t0 > 12) { await new Promise(r => setTimeout(r, 0)); t0 = performance.now(); }
+      const c = pick([x]); if (!c) continue;
+      const s = analyze(x).score, fine = s != null && (s >= 50 || (was != null && s >= was));
+      out.push({ ...c, t: known(x) ? 0 : fine && A.inMyStore(x) ? 1 : fine && alike(p, x, nar) ? 2 : 3 });
+    }
+    return out.sort((a, b) => a.t - b.t || (a.n || 0) - (b.n || 0) || b.min - a.min);
+  }
   /* Wybór innego: oba zdjęcia zamieniają się miejscami, żeby było widać, co się stało. Bez ruchu, gdy telefon ma ograniczone animacje. */
   function flip(change, was, now) {
     const el = c => { const b = document.querySelector(`.n [data-n=altsel][data-id="${c}"]`), s = document.querySelector('.n [data-n=swap]'); return b ? b.querySelector('.n-pic') : s && s.dataset.id === c ? document.querySelector('.n-pick>.n-pic') : null; };
@@ -510,16 +517,23 @@
     return { pros, cons };
   }
   async function findAlt(cur) {
-    cur.nAltBusy = true; let a = null;
-    const p = cur.prod, wait = new Promise(r => setTimeout(() => r(null), 5000));
+    cur.nAltBusy = true; let a = [];
+    const p = cur.prod, no = cur.nPpl[0].k === 'no'; let late = false; const wait = new Promise(r => setTimeout(() => { late = true; r(); }, 8000));
     try {
-      if (p.kind === 'food' && (p.categories || []).length) a = await Promise.race([wait, (async () => {
-        const g = await A.pickCompareCats(p, c => A.fetchCategory(c)), use = (A.withDetail ? g.list.map(A.withDetail) : g.list).filter(x => A.sameUse(p, x)), nar = cur.nNar = g.cats[0];
-        const near = nar ? use.filter(x => (x.categories || []).includes(nar)) : use, pick = tiered(cur, cur.nPpl[0].k !== 'no' ? l => betterPick(cur, l) : l => A.familyAltPick(p, l), nar);
-        const l = await A.sureAlt(near, pick, 5); if (l.length > 1 || !nar || cur.nPpl[0].k !== 'no') return l;
-        return l.concat((await A.sureAlt(use.filter(x => !l.some(y => y.pr.code === x.code)), pick, 5)).slice(0, 5 - l.length));
+      if (p.kind === 'food' && (p.categories || []).length) await Promise.race([wait, (async () => {
+        const full = l => (A.withDetail ? l.map(A.withDetail) : l).filter(x => A.sameUse(p, x)), g = await A.pickCompareCats(p, c => A.fetchCategory(c)), use = full(g.list), nar = cur.nNar = g.cats[0];
+        const pick = no ? l => A.familyAltPick(p, l) : l => betterPick(cur, l), done = new Set([p.code]);
+        const add = async l => {
+          l = l.filter(x => !done.has(x.code)); l.forEach(x => done.add(x.code)); if (late || !l.length) return;
+          const top = (await ranked(cur, l, pick, nar)).slice(0, 40); if (!top.length || late) return;
+          for (const c of await ranked(cur, await A.fullData(top.map(c => c.pr)), pick, nar)) if (!late && a.length < 5 && !a.some(y => fold(y.pr.name) === fold(c.pr.name))) a.push(c); // ta sama nazwa (inna wielkość) nie zajmuje drugiego miejsca
+        };
+        await add(nar ? use.filter(x => (x.categories || []).includes(nar)) : use);
+        // 3.0.42: w wąskiej kategorii („musli z owocami”) może nie być nic dla tej rodziny. Szukamy szerzej („musli”, „płatki”), aż będzie z czego wybrać.
+        if (nar && (no ? a.length < 2 : !a.length)) await add(use);
+        for (const c of (A.widerCats ? A.widerCats(p, g.cats) : [])) { if (late || a.length >= (no ? 2 : 1)) break; await add(full(await A.fetchCategory(c))); }
       })()]);
-    } catch (e) { a = null; }
+    } catch (e) { }
     cur.nAlts = a || []; cur.nAlt = cur.nAlts[0] || null; cur.nAltBusy = false;
     const hs = history.state || {}; if (!cur.nv && hs.nv === 'z' && hs.c === p.code && cur.nAlt) cur.nv = 'z'; // powrót z „Zobacz cały skład”
     if (A.currentProduct() === cur && ['a', 'z'].includes(cur.nv || 'a') && A.current.screen === 'product') draw();

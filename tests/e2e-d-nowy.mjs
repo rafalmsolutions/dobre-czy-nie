@@ -102,7 +102,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   DB[S] = { ...base, product_name_pl: 'Deser z ukrytym mlekiem', categories_hierarchy: ['en:desserts', 'en:plant-based-foods', 'en:yogurts'], ingredients_text_pl: 'woda, mleko w proszku, cukier' };
   for (const look of ['nowy', 'stary']) { const p = await mk(b, { me: { allergens: ['milk', 'gluten'] }, look }); await p.go(Y, 2600); if (look === 'stary') { const c = p.locator('#catBody'); if (await c.count()) await c.scrollIntoViewIfNeeded(); await p.waitForTimeout(1200); }
     const t = one(await p.innerText('body')); ok(!/Twaróg chudy|ukrytym mlekiem/.test(t) && !/Szukam/.test(t), look + ': alergia na mleko, bez twarogu jako zamiennika: ' + t.slice(-160));
-    if (look === 'nowy') { ok(await foot(p) === 'Weź mimo to Skanuj', 'bez zamiennika: ' + await foot(p)); await p.click('.nt-no'); await p.waitForTimeout(300); const m = await p.locator('mark').allInnerTexts(); ok(m.join('|') === 'jogurt naturalny 60%|mleko', 'zaznaczone: ' + m.join('|')); ok(await p.evaluate(() => getComputedStyle(document.querySelector('mark')).fontSize === getComputedStyle(document.querySelector('.n-txt')).fontSize), 'zaznaczenie w rozmiarze tekstu'); }
+    if (look === 'nowy') { ok(await foot(p) === 'Nie znaleźliśmy zamiennika. Weź mimo to Skanuj', 'bez zamiennika: ' + await foot(p)); await p.click('.nt-no'); await p.waitForTimeout(300); const m = await p.locator('mark').allInnerTexts(); ok(m.join('|') === 'jogurt naturalny 60%|mleko', 'zaznaczone: ' + m.join('|')); ok(await p.evaluate(() => getComputedStyle(document.querySelector('mark')).fontSize === getComputedStyle(document.querySelector('.n-txt')).fontSize), 'zaznaczenie w rozmiarze tekstu'); }
     ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); } delete DB[Y]; delete DB[T]; delete DB[S]; }
 
 // 3c. Pięć osób po pięć alergii: wszystko na jednym ekranie, nikt nie znika, „Skanuj” zawsze w tym samym miejscu.
@@ -139,6 +139,13 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   // to, co już kupowane, przed podobnym i przed wyższą oceną
   const q = await mk(b, { me: { allergens: ['milk', 'gluten', 'nuts'] } }); await q.goto(q.U + '#/polki'); await q.waitForTimeout(300); await q.evaluate(c => localStorage.setItem('dcn-d-bought', JSON.stringify({ [c]: { name: 'Chrupki kukurydziane', code: c, n: 2, at: Date.now() } })), W[1]); await q.reload(); await q.waitForTimeout(500); await q.go(N6, 1900); ok(/^Zamiennik: Chrupki/.test(await foot(q)), 'najpierw to, co już kupowane: ' + await foot(q)); await q.context().close();
   [N6, N7, ...W].forEach(c => delete DB[c]); }
+
+// 3e. Zgłoszone na żywych danych: w wąskiej kategorii nic nie pasuje, zamiennik jest dopiero w szerszej („musli z owocami” → „musli”).
+{ const wide = ['en:breakfast-cereals', 'en:mueslis'], nar = wide.concat('en:mueslis-with-fruits'), cs = Array.from({ length: 10 }, (_, i) => ean('59000000088' + i));
+  cs.slice(0, 9).forEach((c, i) => { DB[c] = { ...base, categories_hierarchy: nar, product_name_pl: 'Musli z owocami i orzechami ' + i, ingredients_text_pl: 'płatki owsiane, rodzynki, orzechy laskowe 8%' }; });
+  DB[cs[9]] = { ...base, categories_hierarchy: wide, product_name_pl: 'Musli owocowe', ingredients_text_pl: 'płatki owsiane, rodzynki, suszone śliwki' };
+  const p = await mk(b, { me: { allergens: ['nuts'] } }); await p.go(cs[0], 2500); ok(/^Zamiennik: Musli owocowe nie widać orzechów/.test(await foot(p)), 'szuka szerzej, gdy w wąskiej kategorii nic nie pasuje: ' + await foot(p)); await p.context().close();
+  delete DB[cs[9]]; const q = await mk(b, { me: { allergens: ['nuts'] } }); await q.go(cs[0], 2500); ok(/^Nie znaleźliśmy zamiennika\. Weź mimo to Skanuj/.test(await foot(q)), 'bez zamiennika mówimy to wprost: ' + await foot(q)); ok(q.errs.length === 0, 'brak błędów JS ' + q.errs.join()); await q.context().close(); cs.forEach(c => delete DB[c]); }
 
 // 4a. Rodzina bez wykluczeń: co jest w produkcie zamiast „Pasuje wszystkim”, lepszy produkt z konkretem, ocena zawsze widoczna.
 { const F0 = [{ id: 'k', name: 'Kuba', p: {} }, { id: 'o', name: 'Ola', p: {} }]; let p = await mk(b, { fam: F0 }); await p.go(K.krem, 1900);

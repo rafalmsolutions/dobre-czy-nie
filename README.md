@@ -16,6 +16,13 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Zamienniki szukane szerzej (22.12.2026, wersja 3.0.42)
+
+Sprawdzone na żywej stronie: przy „Musli z owocami i orzechami” (5907437367933) Lupka nie podawała zamiennika, choć na liście „Musli” dla tej samej rodziny było „Musli owocowe” (5907437369593). Szukała tylko w najwęższej kategorii, w której było co najmniej 8 produktów, nawet gdy żaden nie pasował.
+
+- Nowy wygląd: gdy w wąskiej kategorii nic nie pasuje, sprawdzamy kolejne szersze kategorie produktu (`A.widerCats`, najwyżej 4), bez grup ogólnych typu „śniadania”. Sprawdzamy pełne dane 40 kandydatów zamiast 12. Każdy produkt oceniamy raz, porcjami do 12 ms, żeby ekran nie zamierał. Limit czasu 8 s, a to, co znalezione wcześniej, zostaje.
+- Gdy nic nie pasuje, piszemy „Nie znaleźliśmy zamiennika.” zamiast po cichu nic nie pokazać.
+
 ## Nowy wygląd: duża rodzina i „Skanuj” w jednym miejscu (22.12.2026, wersja 3.0.41)
 
 - „Skanuj” ma na każdym ekranie produktu to samo miejsce (prawy dolny róg), rozmiar i kolor, zawsze z podpisem. Wzór: Material 3, główna akcja w prawym dolnym rogu. „Weź mimo to” i „Biorę mimo śladów” to teraz spokojny link, a nie przycisk.
@@ -24,7 +31,7 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - „Sprawdzam etykietę” przy więcej niż dwóch alergenach: lista według alergenu, z imionami osób, których dotyczy.
 - „Nie dla Was” zamiast „Nie dla nikogo z Was”. Słowa się nie łamią, a „i”, „w”, „z” i liczby z jednostką nie zostają same na końcu wiersza (`typo` w `app/ui-n.js`).
 - **Zamiennik: Lupka wybiera, człowiek nie porównuje.** Ekran „Nasz wybór” pokazuje jeden produkt i najwyżej cztery krótkie powody (czego nie widać w składzie, skąd wybór, co lepiej, co gorzej), bez liczb. Pod nim dwa inne do stuknięcia, każdy z innym powodem. Liczby i zasada wyboru są pod „Dlaczego ten?”.
-- Kolejność (`tiered`): ulubione i już kupowane, potem wybrane sklepy, potem podobny rodzaj (kategoria lub słowa z nazwy), na końcu ocena składu. Alergie i diety sprawdzamy wcześniej i nic ich nie omija. Produktu z oceną poniżej 50 i gorszą niż zeskanowany nie wybieramy za sam sklep ani podobieństwo. Smaku, zapachu i ceny nie znamy i mówimy o tym. Dane o zakupach zostają w telefonie.
+- Kolejność (`ranked`): ulubione i już kupowane, potem wybrane sklepy, potem podobny rodzaj (kategoria lub słowa z nazwy), na końcu ocena składu. Alergie i diety sprawdzamy wcześniej i nic ich nie omija. Produktu z oceną poniżej 50 i gorszą niż zeskanowany nie wybieramy za sam sklep ani podobieństwo. Smaku, zapachu i ceny nie znamy i mówimy o tym. Dane o zakupach zostają w telefonie.
 - Przejścia między ekranami produktu według Material 3: podekran wjeżdża z boku o 30 px, „Wstecz” rusza w drugą stronę, przycisk zamiennika rozrasta się w kartę, „Sprawdzam…” przenika w odpowiedź. Trwają do 350 ms, dolne przyciski stoją w miejscu, a treść jest w dokumencie od razu. Przy ograniczonych animacjach w telefonie przejść nie ma.
 - Usunięte zapisy `(?<!…)` z rozdzielania podyktowanej listy: iPhone z systemem starszym niż 16.4 nie wczytałby całego pliku.
 - Kopia danych liczy, ile produktów ma literę Nutri-Score (`nutriscore` w `meta.json`).

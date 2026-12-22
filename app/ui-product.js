@@ -392,6 +392,8 @@
      najpierw wąskie (specific), potem ogólne; pomijamy te bez produktów (404) i te, w których większość produktów ma inną postać
      niż skanowany (FORM_CATS: krem ≠ kakao w proszku). Najwyżej 2 kategorie i 6 prób; pierwsza przyjęta to „najwęższa”. */
   const sameForm = (prod, x) => { const xs = new Set(x.categories || []); return !FORM_CATS.some(f => (prod.categories || []).includes(f) && !xs.has(f)); };
+  /* 3.0.42: szersze kategorie produktu (od najwęższej), gdy w pierwszych nie ma zamiennika. Bez ogólnych grup typu „śniadania”. */
+  A.widerCats = (prod, used) => specific(prod).slice().reverse().filter(c => !(used || []).includes(c)).slice(0, 4);
   A.pickCompareCats = async (prod, fetchCat) => {
     const all = (prod.categories || []).slice().reverse().filter(c => /^en:[a-z0-9-]{2,60}$/.test(c));
     const narrowFirst = all.filter(c => !GENERIC_CATS.has(c) && !BROAD_RE.test(c)).concat(all.filter(c => GENERIC_CATS.has(c) && !BROAD_RE.test(c)), all.filter(c => BROAD_RE.test(c)));
