@@ -16,6 +16,15 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Więcej nazw alergenów w składzie (22.12.2026, wersja 3.0.37)
+
+Aplikacja szuka w składzie więcej nazw, gdy baza sama nie zaznaczyła alergenu. Dotyczy obu wyglądów.
+
+- Mleko: masło, maślanka, kefir, twarożek, serek, mozzarella, mascarpone, parmezan, skyr. „Masło kakaowe”, „shea”, „orzechowe” i inne roślinne to nie mleko, ale „masło, kokosowe wiórki” już tak (przecinek przerywa nazwę). „Kwas mlekowy” nie jest już liczony jako mleko.
+- Jaja: żółtko, masa jajowa, lizozym. Orzeszki ziemne: „orzechy ziemne”, fistaszki. Orzechy: marcepan. Gluten: słód, bulgur, kuskus, kasza manna, graham, durum, „z żyta”, „z owsa”. Soja: tofu, tempeh, edamame, miso. Sezam: tahini. Siarczyny: wodorosiarczyn, ditlenek siarki. Ryby, skorupiaki i mięczaki: m.in. sardynki, mintaj, pstrąg, halibut, surimi, kawior, kryl, omułki, przegrzebki, mątwa.
+- Diety „bez mleka” i „bez laktozy”: skład „mleko, orzechy” był czytany jak „mleko orzechowe” i wychodziło „pasuje”. Poprawione.
+- Kod: `PROFILE_OPTIONS.allergens` w `app/data.js`, `hasButter` i `dropPlantMilk` w `app/core.js`. Testy: `tests/unit-d.cjs`.
+
 ## Nowy wygląd skanera i odpowiedzi, na razie tylko z linku (22.12.2026, wersja 3.0.36)
 
 Dla wszystkich aplikacja wygląda jak dotąd. Nowy wygląd widzi tylko osoba, która otworzy link https://lupka.app/app/?wyglad=nowy. Powrót: „⋯” na ekranie odpowiedzi → „Wróć do starego wyglądu” albo link z `?wyglad=stary`.

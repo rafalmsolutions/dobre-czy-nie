@@ -69,7 +69,8 @@
     return (s.match(/[^,;:()[\]\u0002]+|[,;:()[\]\u0002]/g) || []).map(t => t.replace(/\u0001/g, ',').replace(/\u0002/g, '.'));
   }
   const isSep = t => /^[,;:()[\].]$/.test(t);
-  const hit = (seg, words) => { const c = cleanForMatch(seg); return Array.isArray(words) ? words.some(w => c.includes(' ' + fold(w))) : hasWords(c, words); };
+  const MILK_WORDS = PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words;
+  const hit = (seg, words) => { const c = cleanForMatch(seg); return Array.isArray(words) ? words.some(w => c.includes(' ' + fold(w))) || (words === MILK_WORDS && hasButter(seg)) : hasWords(c, words); };
   function sides(prod) {
     const ing = String(prod.ingredients || ''), at = fold(ing).search(/moze zawierac|produkt moze zawierac/);
     return at >= 0 ? [ing.slice(0, at), ing.slice(at)] : [ing, ''];

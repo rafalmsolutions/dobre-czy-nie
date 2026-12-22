@@ -228,6 +228,17 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
 { const q = v => P({ quantity: v }).quantity;
   ok(q('400 g e') === '400 g' && q('400 g ℮') === '400 g' && q('℮ 750 ml') === '750 ml' && q('1 l e') === '1 l', 'gramatura bez ℮/„e” (' + [q('400 g e'), q('400 g ℮'), q('℮ 750 ml'), q('1 l e')].join(' | ') + ')');
   ok(q('2 x 125 g') === '2 x 125 g' && q('500 g') === '500 g' && q('') === '' && q(undefined) === '', 'zwykła gramatura bez zmian'); }
+// 3.0.37: nazwy alergenów w składzie, gdy baza nie zaznaczyła alergenu.
+{ const st = (g, k, s) => { const r = D.matchProfile(P({ ingredients_text_pl: 'mąka ryżowa, ' + s }), D.analyze(P({})), { [g]: [k] }); return r.fails.length ? 'fail' : r.traces.length ? 'trace' : 'none'; };
+  const YES = { milk: ['masło', 'masła 5%', 'masłem', 'masło klarowane', 'maślanka w proszku', 'kefir', 'twarożek', 'serek', 'proszek z sera', 'mozzarella', 'masło, kakao', 'masło, kokosowe wiórki', 'masło, orzechy', 'masło kakaowe, masło'],
+    eggs: ['żółtko w proszku', 'masa jajowa', 'jaja'], nuts: ['marcepan', 'masło orzechowe'], peanuts: ['orzechy ziemne', 'fistaszki', 'pasta z orzechów ziemnych'], gluten: ['słód', 'ekstrakt słodowy', 'kasza manna', 'mąka z żyta', 'bulgur'],
+    soy: ['tofu', 'miso'], sesame: ['tahini'], sulphites: ['wodorosiarczyn sodu', 'ditlenek siarki'], fish: ['sardynki', 'mintaj', 'surimi'], crustaceans: ['kryl'], molluscs: ['omułki', 'mątwa'] };
+  const NO = { milk: ['masło kakaowe', 'masła kakaowego', 'masło shea', 'masło orzechowe', 'bez masła', 'kwas masłowy', 'kwas mlekowy', 'aromat maślany', 'serca kurze'], gluten: ['słodzik', 'mannitol', 'substancja słodząca'], peanuts: ['ziemniaki', 'skrobia ziemniaczana'] };
+  for (const k in YES) YES[k].forEach(s => ok(st('allergens', k, s) === 'fail', `alergia ${k}: „${s}” wykryte`));
+  for (const k in NO) NO[k].forEach(s => ok(st('allergens', k, s) === 'none', `alergia ${k}: „${s}” to nie alergen`));
+  ok(st('allergens', 'milk', 'cukier. Może zawierać masło') === 'trace', 'alergia: masło w „może zawierać” → ślady');
+  for (const k of ['nomilk', 'lactose']) { ok(st('diet', k, 'mleko, orzechy') === 'fail' && st('diet', k, 'mleko, kokos') === 'fail' && st('diet', k, 'masło, migdały') === 'fail', `dieta ${k}: „mleko, orzechy” to mleko`); ok(st('diet', k, 'mleko kokosowe, masło kakaowe') === 'none', `dieta ${k}: „mleko kokosowe” pasuje`); }
+  ok(st('diet', 'vegan', 'masło, cukier') === 'fail', 'wegańska: masło nie pasuje'); }
 // 3.0.35: alergia – brak danych to nie „pasuje”.
 { const N = { allergens: ['nuts'] }, S = { nutriscore_grade: 'a', nova_group: 1, nutriments: { sugars_100g: 2, salt_100g: 0.1 } };
   const Q = (o, p) => M(P(Object.assign({}, S, o)), p || N);

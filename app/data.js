@@ -266,19 +266,19 @@ const EXAMPLES = [
 /* Profil „czego unikam”. Słowa są porównywane bez polskich znaków (np. „mąka” = „maka”). */
 const PROFILE_OPTIONS = {
   allergens: [
-    { key: 'gluten', label: 'Gluten', gen: 'glutenu', tags: ['en:gluten'], words: ['pszen', 'zyto', 'zytni', 'jeczmien', 'owies', 'owsian', 'orkisz', 'gluten', 'kamut', 'semolin'] },
-    { key: 'milk', label: 'Mleko', gen: 'mleka', hint: 'alergia: także „może zawierać”', tags: ['en:milk'], words: ['mleko', 'mleka', 'mleczn', 'laktoz', 'serwatk', 'kazein', 'smietan', 'jogurt', 'twarog', 'ser ', 'sery'] },
-    { key: 'eggs', label: 'Jaja', gen: 'jaj', tags: ['en:eggs'], words: ['jaja', 'jajk', 'jaj ', 'jajeczn', 'albumin'] },
-    { key: 'nuts', label: 'Orzechy', gen: 'orzechów', tags: ['en:nuts'], words: ['orzech', 'migdal', 'pistacj', 'nerkowc', 'laskow', 'pekan', 'makadami'] },
-    { key: 'peanuts', label: 'Orzeszki ziemne', gen: 'orzeszków ziemnych', tags: ['en:peanuts'], words: ['orzeszki ziemne', 'orzeszkow ziemnych', 'arachid'] },
-    { key: 'soy', label: 'Soja', gen: 'soi', tags: ['en:soybeans'], words: ['soja', 'soi', 'sojow'] },
-    { key: 'sesame', label: 'Sezam', gen: 'sezamu', tags: ['en:sesame-seeds'], words: ['sezam'] },
+    { key: 'gluten', label: 'Gluten', gen: 'glutenu', tags: ['en:gluten'], words: ['pszen', 'zyto', 'zyta ', 'zytni', 'jeczmien', 'owies', 'owsa ', 'owsian', 'orkisz', 'gluten', 'kamut', 'semolin', 'durum', 'graham', 'bulgur', 'kuskus', 'manna ', 'manny ', 'slod ', 'slodu ', 'slodow', 'seitan'] },
+    { key: 'milk', label: 'Mleko', gen: 'mleka', hint: 'alergia: także „może zawierać”', tags: ['en:milk'], butter: true, words: ['mleko ', 'mleka', 'mlekiem', 'mleczn', 'laktoz', 'serwatk', 'kazein', 'smietan', 'jogurt', 'twarog', 'twaroz', 'ser ', 'sera ', 'serem ', 'sery', 'serow ', 'serek ', 'serka ', 'serki ', 'proszek serowy', 'maslank', 'kefir', 'skyr', 'ghee', 'mascarpone', 'mozzarell', 'parmezan', 'ricott'] },
+    { key: 'eggs', label: 'Jaja', gen: 'jaj', tags: ['en:eggs'], words: ['jaja ', 'jajami ', 'jajk', 'jaj ', 'jajo ', 'jajow', 'jajeczn', 'zoltk', 'albumin', 'lizozym'] },
+    { key: 'nuts', label: 'Orzechy', gen: 'orzechów', tags: ['en:nuts'], words: ['orzech', 'migdal', 'pistacj', 'nerkowc', 'laskow', 'pekan', 'makadami', 'marcepan'] },
+    { key: 'peanuts', label: 'Orzeszki ziemne', gen: 'orzeszków ziemnych', tags: ['en:peanuts'], words: ['orzeszki ziemne', 'orzeszkow ziemnych', 'orzeszkami ziemnymi', 'orzechy ziemne', 'orzechow ziemnych', 'orzechami ziemnymi', 'fistaszk', 'arachid'] },
+    { key: 'soy', label: 'Soja', gen: 'soi', tags: ['en:soybeans'], words: ['soja', 'soi', 'soje', 'sojow', 'tofu', 'edamame', 'tempeh', 'miso '] },
+    { key: 'sesame', label: 'Sezam', gen: 'sezamu', tags: ['en:sesame-seeds'], words: ['sezam', 'tahin'] },
     { key: 'celery', label: 'Seler', gen: 'selera', tags: ['en:celery'], words: ['seler'] },
     { key: 'mustard', label: 'Gorczyca', gen: 'gorczycy', tags: ['en:mustard'], words: ['gorczyc', 'musztard'] },
-    { key: 'sulphites', label: 'Siarczyny', gen: 'siarczynów', tags: ['en:sulphur-dioxide-and-sulphites'], words: ['siarczyn', 'dwutlenek siarki'], codes: ['E220', 'E221', 'E222', 'E223', 'E224', 'E226', 'E227', 'E228'] },
-    { key: 'fish', label: 'Ryby', gen: 'ryb', tags: ['en:fish'], words: ['ryba', 'ryby', 'rybn', 'rybi', 'losos', 'tunczyk', 'dorsz', 'sledz', 'anchois', 'makrel'] },
-    { key: 'crustaceans', label: 'Skorupiaki', gen: 'skorupiaków', tags: ['en:crustaceans'], words: ['krewet', 'krab', 'homar', 'langust', 'skorupiak'] },
-    { key: 'molluscs', label: 'Mięczaki', gen: 'mięczaków', tags: ['en:molluscs'], words: ['malz', 'ostryg', 'kalmar', 'osmiornic', 'mieczak'] },
+    { key: 'sulphites', label: 'Siarczyny', gen: 'siarczynów', tags: ['en:sulphur-dioxide-and-sulphites'], words: ['siarczyn', 'pirosiarczyn', 'wodorosiarczyn', 'disiarczyn', 'dwutlenek siarki', 'ditlenek siarki'], codes: ['E220', 'E221', 'E222', 'E223', 'E224', 'E226', 'E227', 'E228'] },
+    { key: 'fish', label: 'Ryby', gen: 'ryb', tags: ['en:fish'], words: ['ryba', 'ryby', 'ryb ', 'rybn', 'rybi', 'losos', 'tunczyk', 'dorsz', 'sledz', 'anchois', 'makrel', 'sardyn', 'sardel', 'szprot', 'pstrag', 'mintaj', 'morszczuk', 'halibut', 'tilapi', 'panga ', 'pangi ', 'kawior', 'surimi'] },
+    { key: 'crustaceans', label: 'Skorupiaki', gen: 'skorupiaków', tags: ['en:crustaceans'], words: ['krewet', 'krab', 'homar', 'langust', 'skorupiak', 'rakow', 'kryl ', 'kryla '] },
+    { key: 'molluscs', label: 'Mięczaki', gen: 'mięczaków', tags: ['en:molluscs'], words: ['malz', 'ostryg', 'kalmar', 'osmiornic', 'mieczak', 'omulk', 'przegrzeb', 'matw'] },
     { key: 'lupin', label: 'Łubin', gen: 'łubinu', tags: ['en:lupin'], words: ['lubin'] }
   ],
   diet: [
