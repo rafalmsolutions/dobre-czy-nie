@@ -110,7 +110,7 @@
         if (f.length) out.push({ k: 'warn', t: 'Uwagi', why: 'składniki z uwagami', solo: names.slice(0, 3).join(', ') + (names.length > 3 ? ' i inne' : ''), words: f.map(x => x.name), note: 'Opis tych składników jest w pełnym składzie.' });
         else out.push(an.count ? { k: 'yes', t: 'Skład', why: 'bez większych uwag', solo: 'bez większych uwag' } : { k: 'unk', t: 'Skład', why: 'skład?', solo: 'nie wiemy' });
       }
-      if (allergyItems(p).length) out.push({ k: 'na', t: 'Alergie', why: 'alergii w kosmetykach nie sprawdzamy', solo: 'w kosmetykach nie sprawdzamy' });
+      if (allergyItems(p).length) out.push({ k: 'na', t: 'Alergie', why: 'alergii tu nie sprawdzamy', solo: 'tu nie sprawdzamy' });
       return out;
     }
     allergyItems(p).forEach(o => {
@@ -150,6 +150,8 @@
   N.fresh = p => !(p.watch.length + p.allergens.length + p.diet.length + p.avoid.length + p.custom.length);
   const sortR = l => l.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map(x => x.r);
 
+  /* 3.0.41: „mleko, gluten, orzechy i 2 inne”: przy wielu alergiach nazwy alergenów zamiast składników, reszta policzona, nigdy pominięta po cichu. */
+  const few = (l, max) => l.length <= max ? and(l) : l.slice(0, max).join(', ') + ' i ' + (l.length - max) + ' ' + plural(l.length - max, 'inny', 'inne', 'innych');
   /* Osoby (albo – przy jednej osobie – powody) jako kafle. */
   N.people = cur => {
     const { prod, an } = cur, noScores = !!A.profile.noScores, act = A.activeRows(), rows = act.length > 1 && noRules(prod) ? act.slice(0, 1) : act;
@@ -159,7 +161,10 @@
       if (noScores) rs = rs.filter(x => !x.watch && x.t !== 'Skład');
       const top = rs[0] || { k: 'yes', why: 'bez uwag' }, same = !rs.length ? [top] : rs.filter(x => x.k === top.k && !!x.al === !!top.al);
       let why = top.k === 'ask' ? 'nie widać ' + askNames(uniq(same.map(x => x.gen))) : and(uniq(same.map(x => x.why)).slice(0, 2)) + (same.length > 2 && top.k !== 'yes' ? ' i inne' : '');
-      if (top.k === 'trace' || top.k === 'unk') why = and(uniq(same.map((x, i) => i && top.k === 'trace' ? x.why.replace(/^(mogą|może) być /, '') : i < same.slice(0, 3).length - 1 ? x.why.replace(/\?$/, '') : x.why)).slice(0, 3));
+      const als = uniq(same.map(x => low(x.t)));
+      if (top.k === 'no' && als.length > 1) why = few(als, 3);
+      if (top.k === 'trace') why = als.length > 1 ? 'mogą być ' + few(als, 3) : same[0].why;
+      if (top.k === 'unk') why = als.length > 1 ? few(als, 3) + '?' : same[0].why;
       const asks = rs.filter(x => x.k === 'ask');
       if (asks.length && ['soft', 'warn'].includes(top.k)) why += ', sprawdź etykietę';
       return { id: r.id, me, name, rs, k: top.k, al: top.al, why, asks, look: askNames(uniq(rs.filter(x => x.al).map(x => x.gen))), noRs: !rs.length };
@@ -210,16 +215,52 @@
   /* ---------- Ekrany ---------- */
   const box = () => A.$('scr-product');
   let last = '';
+  /* 3.0.41: bez wiszących „i”, „z”, „w” na końcu wiersza i bez liczby oderwanej od słowa („2 inne”, „350 g”). Resztę równoważy text-wrap w n.css. */
+  const ONE = /(^|[\s(„])([aiouwz]) +(?=\S)/gi; // bez (?<=…): starszy iPhone nie wczytałby całego pliku
+  const typo = el => { const w = document.createTreeWalker(el, 4); let n; while ((n = w.nextNode())) if (!n.parentElement.closest('textarea,table')) { const t = n.data.replace(/większych uwag/g, 'większych\u00a0uwag').replace(ONE, '$1$2\u00a0').replace(ONE, '$1$2\u00a0').replace(/(\d) +(?=(g|ml|kg|l|kcal|inn[aey]|innych|os[oó]b|alergen|na)(?![\p{L}]))/gu, '$1\u00a0'); if (t !== n.data) n.data = t; } };
+  /* 3.0.41: przejścia między ekranami według Material 3 (transition patterns). Podekran: 30 px z boku i rozjaśnienie, „Wstecz” odwrotnie.
+     Zamiennik: przycisk rozrasta się w kartę (container transform). „Sprawdzam…” przenika w odpowiedź. Dolne przyciski stoją w miejscu.
+     Własne animacje zamiast View Transitions: rysujemy od razu, więc odpowiedź o alergii nigdy nie czeka na ruch. */
+  const EASE = 'cubic-bezier(.27,1.06,.18,1)', FADE = 'cubic-bezier(.34,.8,.34,1)', still = () => matchMedia('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate;
+  let dir = '', ghosts = [];
+  const rect = e => { const r = e.getBoundingClientRect(); return { left: r.left, top: r.top, width: r.width, height: r.height, bg: getComputedStyle(e).backgroundColor, rad: getComputedStyle(e).borderRadius }; };
+  const ghost = (e, frames, ms, easing) => { e.setAttribute('aria-hidden', 'true'); e.classList.add('n-ghost'); document.body.append(e); ghosts.push(e); const end = () => e.remove(); const a = e.animate(frames, { duration: ms, easing, fill: 'forwards' }); a.onfinish = end; setTimeout(end, ms + 250); };
+  const HERO = { a: '.n-swap', z: '.n-pick' };
+  function leaving(el, view) { // zdjęcie starego ekranu, zanim zniknie
+    const n = el.querySelector('.n'), way = dir; dir = ''; ghosts.forEach(g => g.remove()); ghosts = [];
+    if (!n || !last || last === view || still()) return null;
+    const from = last[0] === 'l' && last.startsWith('load') ? 'load' : last.split('|')[0], to = view.split('|')[0], kind = from === 'load' ? 'through' : way; if (!kind || to === 'load') return null;
+    const hero = kind === 'fwd' && HERO[from] && HERO[to] && from !== to ? n.querySelector(HERO[from]) : null, r = n.getBoundingClientRect(), c = n.cloneNode(true);
+    c.querySelectorAll('[id],[data-n],[name]').forEach(x => { x.removeAttribute('id'); x.removeAttribute('data-n'); x.removeAttribute('name'); }); const f = c.querySelector('.n-foot'); if (f) f.style.visibility = 'hidden';
+    const h = hero && { ...rect(hero), pic: hero.querySelector('.n-pic') && rect(hero.querySelector('.n-pic')) }; if (h) { const x = c.querySelector(HERO[from]); x.style.visibility = 'hidden'; }
+    c.classList.remove('in', 'sub', 'sel'); const w = document.createElement('div'); w.append(c); c.style.cssText = `position:absolute;left:${r.left}px;top:${r.top}px;width:${r.width}px;margin:0`;
+    return { kind, w, h, to };
+  }
+  function entering(el, t) {
+    const n = el.querySelector('.n'), x = t.kind === 'fwd' ? 30 : t.kind === 'back' ? -30 : 0, hero = t.h && n.querySelector(HERO[t.to]);
+    ghost(t.w, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${hero ? 0 : -x}px)` }], t.kind === 'through' ? 200 : 110, FADE);
+    if (t.kind === 'through') return; // odpowiedź ma własne wejście kafli
+    [...n.children].forEach(c => { if (c.classList.contains('n-foot') || c === hero) return; c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: FADE }); if (!hero) c.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 350, easing: EASE }); });
+    if (hero) morph(t.h, hero);
+  }
+  function morph(a, hero) {
+    const b = rect(hero), g = document.createElement('div'), px = o => ({ left: o.left + 'px', top: o.top + 'px', width: o.width + 'px', height: o.height + 'px', backgroundColor: o.bg, borderRadius: o.rad }); if (!b.width) return;
+    g.style.position = 'fixed'; ghost(g, [px(a), px(b)], 350, EASE); g.classList.add('n-grow');
+    hero.animate([{ backgroundColor: 'transparent', boxShadow: 'none', offset: 0 }, { backgroundColor: 'transparent', boxShadow: 'none', offset: 0.99 }, {}], { duration: 350 });
+    const pc = hero.querySelector('.n-pic'), q = pc && pc.getBoundingClientRect();
+    [...hero.children].forEach(c => { if (c !== pc) c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 350, easing: 'linear' }); });
+    if (pc && a.pic && q.width) pc.animate([{ transform: `translate(${a.pic.left - q.left}px,${a.pic.top - q.top}px) scale(${a.pic.width / q.width})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 350, easing: EASE });
+  }
   function put(view, html, opts) {
     if (last && last !== view && !view.startsWith('a|') && !view.startsWith('load|')) A.$('toast').hidden = true; // komunikat z poprzedniego ekranu nie zasłania nowego
-    const el = box(), key = view, same = last === key && el.querySelector('.n'), act = document.activeElement, keep = same && el.contains(act) ? [act.dataset.n, act.dataset.id, act.id] : null;
-    el.innerHTML = `<div class="n n-v-${view.split('|')[0]}${same ? '' : ' in'}${opts && opts.navy ? ' n-navy' : ''}">${html}</div>`;
-    document.body.classList.add('n-full'); paintBar();
+    const el = box(), key = view, same = last === key && el.querySelector('.n'), act = document.activeElement, keep = same && el.contains(act) ? [act.dataset.n, act.dataset.id, act.id] : null, tr = leaving(el, view);
+    el.innerHTML = `<div class="n n-v-${view.split('|')[0]}${same ? '' : tr && tr.kind !== 'through' ? ' sub' : ' in'}${opts && opts.navy ? ' n-navy' : ''}">${html}</div>`;
+    typo(el); document.body.classList.add('n-full'); paintBar();
     // Bardzo duży tekst (telefon albo przeglądarka): kafle jeden pod drugim, przyciski płyną z treścią.
     document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
     if (keep) { const b = keep[2] ? A.$(keep[2]) : [...el.querySelectorAll('[data-n]')].find(x => x.dataset.n === keep[0] && x.dataset.id === keep[1]); if (b) b.focus({ preventScroll: true }); }
     else if (!same && last) { window.scrollTo({ top: 0 }); const h = el.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
-    last = key;
+    last = key; if (tr) entering(el, tr);
   }
 
   N.loading = code => {
@@ -239,8 +280,9 @@
   };
 
   /* 3.0.40: następny skan zawsze pod ręką, także przy „Nie dla Kuby”. */
-  // Zawsze w tym samym miejscu: prawy dolny róg, pod kciukiem. Granatowy, gdy to główna czynność.
-  const foot2 = (sec, main) => `<div class="n-foot2">${sec}<button class="n-btn n-scan${main ? '' : ' sec'}" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button></div>`;
+  // Zawsze ten sam przycisk: prawy dolny róg, ten sam rozmiar i kolor, z podpisem (Material 3: główna akcja w prawym dolnym rogu, wraca w to samo miejsce).
+  const foot2 = left => `<div class="n-foot2">${left || '<i></i>'}<button class="n-btn n-scan" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button></div>`;
+  const quiet = (n, t) => btn(n, t, true).replace('n-btn sec', 'n-btn quiet'); // „mimo to”: dostępne, ale nie kusi
   /* Nagłówek odpowiedzi. */
   function headOf(cur, ppl, solo, seen) {
     const top = ppl[0], k = top.k, act = A.activeRows().length, off = A.offRows().length, r0 = solo ? top.rs[0] : null;
@@ -248,10 +290,10 @@
     const fresh = solo && noRules(cur.prod), cos = cur.prod.kind === 'cosmetic';
     if (fresh && cos) return { warn: 'Składniki z uwagami', yes: 'Bez większych uwag' }[k] || 'Nie znamy składu';
     if (fresh && k === 'unk') { const u = top.rs.filter(r => r.k === 'unk'); return u.length > 2 ? 'Nie znamy wartości' : 'Nie wiemy, ile ' + and(u.map(r => r.g.replace(' nasyconego', ''))); }
-    if (k === 'no') return A.notFor(solo ? ['Ty'] : names);
+    if (k === 'no') return !solo && names.length > 2 ? (names.length === act ? 'Nie dla Was' : `Nie dla ${names.length} z ${act} osób`) : A.notFor(solo ? ['Ty'] : names);
     if (k === 'trace') { const g = uniq(all.flatMap(x => x.rs.filter(r => r.k === 'trace').map(r => r.gen))); return g.length === 1 ? 'Ślady ' + g[0] : 'Uwaga na ślady'; }
     if (k === 'unk') return 'Nie wiemy';
-    if (k === 'soft') return solo || (all.length === 1 && all[0].me) ? 'Tego nie jesz' : all.length === 1 ? all[0].name + ' tego nie je' : names.includes('Ty') ? A.notFor(names) : and(names) + ' tego nie jedzą';
+    if (k === 'soft') return solo || (all.length === 1 && all[0].me) ? 'Tego nie jesz' : all.length === 1 ? all[0].name + ' tego nie je' : names.length > 2 ? `${names.length} z ${act} osób tego nie je` : names.includes('Ty') ? A.notFor(names) : and(names) + ' tego nie jedzą';
     if (k === 'warn') return fresh ? 'Dużo ' + and(hi.map(r => r.g.replace(' nasyconego', ''))) : 'Uwaga, ' + (solo ? hi[0].why : and(uniq(all.map(x => x.rs[0].why)).slice(0, 2)));
     if (k === 'ask') return seen === 'old' ? 'Skład się zmienił' : seen === 'late' ? 'Sprawdź jeszcze raz' : seen === 'now' ? 'Nie widać przeszkód' : 'Sprawdź etykietę';
     if (k === 'na') return 'Sprawdź etykietę';
@@ -270,18 +312,22 @@
     const askText = look => seen === 'now' ? `Etykieta sprawdzona ${day(s.at)}. Przypomnimy ${monthIn(s.at + HALF_YEAR)}.` : seen === 'late' ? `Etykietę sprawdzono ${day(s.at)}. Minęło pół roku, zajrzyj jeszcze raz.` : seen === 'old' ? 'Baza zmieniła skład po Twoim sprawdzeniu. Zajrzyj jeszcze raz.' : `${src} nie ma ${look}. Sprawdź etykietę.`;
     let list;
     if (solo) {
-      const me = ppl[0], g = {}; me.rs.forEach(r => { const key = ['ask', 'yes'].includes(r.k) || (r.k === 'unk' && r.al) ? r.k : r.k + '|' + r.t; (g[key] = g[key] || []).push(r); });
+      const me = ppl[0], g = {}, many = k => me.rs.filter(x => x.k === k).length > 3; me.rs.forEach(r => { const key = ['ask', 'yes'].includes(r.k) || (r.k === 'unk' && r.al) || (['no', 'trace'].includes(r.k) && many(r.k)) ? r.k : r.k + '|' + r.t; (g[key] = g[key] || []).push(r); });
       const fresh = cur.prod.kind !== 'cosmetic' && noRules(cur.prod);
       list = Object.values(g).map((rs, i, l) => {
-        const k = rs[0].k, one = rs.length === 1, names = rs.length > 3 ? (k === 'ask' ? 'Alergeny' : rs.length + ' rzeczy') : cap(and(rs.map((r, j) => j ? low(r.t) : r.t)));
+        const k = rs[0].k, one = rs.length === 1, names = rs.length > 3 ? (rs[0].al ? (k === 'ask' || k === 'unk' ? 'Alergeny' : rs.length + '\u00a0' + plural(rs.length, 'alergen', 'alergeny', 'alergenów')) : rs.length + ' rzeczy') : cap(and(rs.map((r, j) => j ? low(r.t) : r.t)));
         if (k === 'yes' && !one) return { id: 'yes', k, name: l.length === 1 ? (fresh ? 'Mało' : 'Wszystko pasuje') : fresh ? 'Mało' : 'Reszta pasuje', why: fresh ? and(rs.map(r => r.g.replace(' nasyconego', ''))) : uniq(rs.map(r => r.why)).slice(0, 4).join(', ') };
-        return { id: k + '|' + rs[0].t, k, name: names, why: k === 'ask' ? null : rs[0].solo || rs[0].why, look: askNames(rs.map(r => r.gen)) };
+        const ls = and(rs.map(r => low(r.t))), all = rs.length > 3 && rs[0].al;
+        return { id: k + '|' + (all ? '*' : rs[0].t), k, name: names, why: k === 'ask' ? null : all ? (k === 'no' ? 'są: ' + ls : k === 'trace' ? 'mogą być: ' + ls : 'nie wiemy, czy są: ' + ls) : rs[0].solo || rs[0].why, look: askNames(rs.map(r => r.gen)) };
       });
       if (!list.length) list = [{ id: 'yes', k: 'yes', name: 'Bez uwag', why: 'nic nie zgłaszamy' }];
     } else {
       const ok = ppl.filter(x => x.k === 'yes'), rest = ppl.filter(x => x.k !== 'yes');
       const join = ok.length > 1 && !rest.some(x => x.k !== 'ask');
-      list = rest.map(x => ({ id: x.id, k: x.k, name: x.name, why: x.k === 'ask' ? null : x.why, look: x.look }))
+      const own = s => s.replace('alergenów z Twojej listy', 'zaznaczonych alergenów'), group = k => { const l = rest.filter(x => x.k === k && (k !== 'unk' || x.al)); return l.length > 2 ? l : []; };
+      const merged = ['unk', 'ask', 'na'].map(k => [k, group(k)]).filter(x => x[1].length), inG = new Set(merged.flatMap(x => x[1].map(y => y.id)));
+      list = rest.filter(x => !inG.has(x.id)).map(x => ({ id: x.id, k: x.k, al: x.al, name: x.name, why: x.k === 'ask' ? null : x.why, look: own(x.look) }))
+        .concat(merged.map(([k, l]) => ({ id: l[0].id, k, al: true, name: l.length === ppl.length ? 'Wszyscy' : l.length + ' ' + plural(l.length, 'osoba', 'osoby', 'osób'), why: k === 'ask' ? null : k === 'na' ? 'alergii w kosmetykach nie sprawdzamy' : 'nie wiemy: ' + few(uniq(l.flatMap(x => x.rs.filter(r => r.k === 'unk' && r.al).map(r => low(r.t)))), 6), look: own(askNames(uniq(l.flatMap(x => x.asks.map(r => r.gen))))), who: l.length === ppl.length ? '' : and(l.map(x => x.name)) }))).sort((a, b) => rk(a) - rk(b))
         .concat(join ? [{ id: ok[0].id, k: 'yes', name: and(ok.map(x => x.name)), why: uniq(ok.map(x => x.why)).slice(0, 4).join(', ') }] : ok.map(x => ({ id: x.id, k: x.k, name: x.name, why: x.why })));
     }
     if (A.profile.noScores && cur.prod.kind !== 'cosmetic') {
@@ -295,6 +341,7 @@
     if (top === 'plain') { full = 0; }
     else if (good) { full = n; share = 0.64; }
     else if (n < 4 && list.every(t => t.k === top)) full = n;
+    else if (noes > 3) full = 0; // cztery i więcej „nie”: siatka po dwa, żeby wszystkich było widać bez przewijania
     else if (noes > 1) full = noes;
     const small = n - full, rows = [];
     for (let i = 0; i < full; i++) rows.push(good ? (list[i].k === 'ask' ? (asks < n ? 0.64 : 1) / asks : asks ? 0.36 : 1 / n) : full === n ? 1 / n : full > 1 ? 0.72 / full : share);
@@ -303,11 +350,12 @@
     list.forEach((t, i) => {
       t.size = i >= full ? (small % 2 && i === n - 1 ? 'wide' : 'half') : rows[i] > 0.38 ? 'big' : 'wide';
       if (t.k === 'ask') t.why = t.size === 'half' ? 'nie widać ' + t.look : askText(t.look);
+      if (t.who) t.why = t.who + '. ' + cap(t.why);
       t.q = i === 0 && t.k !== 'plain';
     });
     return { list, rows };
   }
-  const tile = (t, seen) => `<button class="nt nt-${t.k} nt-${t.size}${t.name.split(/\s/).some(w => w.length > 9) ? ' long' : ''}${t.k !== 'ask' ? '' : seen === 'old' ? ' changed' : seen === 'now' ? ' seen' : ''}" type="button" data-n="${t.k === 'plain' ? 'full' : 'why'}" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}. Dlaczego?">${t.size === 'big' ? `<b class="nt-nm">${esc(t.name)}</b>` : ''}<span class="nt-t">${t.size === 'big' ? '' : `<b>${esc(t.name)}</b>`}<span>${esc(t.why)}</span>${t.q ? '<em>Dlaczego?</em>' : ''}</span>${sym(t.k, t.k === 'ask' && seen === 'now')}</button>`;
+  const tile = (t, seen) => `<button class="nt nt-${t.k} nt-${t.size}${t.name.split(/\s/).some(w => w.length > 8) ? ' long' : ''}${t.k !== 'ask' ? '' : seen === 'old' ? ' changed' : seen === 'now' ? ' seen' : ''}" type="button" data-n="${t.k === 'plain' ? 'full' : 'why'}" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}. Dlaczego?">${t.size === 'big' ? `<b class="nt-nm">${esc(t.name)}</b>` : ''}<span class="nt-t">${t.size === 'big' ? '' : `<b>${esc(t.name)}</b>`}<span>${esc(t.why)}</span>${t.q ? '<em>Dlaczego?</em>' : ''}</span>${sym(t.k, t.k === 'ask' && seen === 'now')}</button>`;
 
   /* Wiersze: pełne kafle pojedynczo, małe po dwa. Wolne miejsce dzielimy według wagi wiersza. */
   function rowsHtml(t, seen) {
@@ -333,28 +381,27 @@
 
   function buttons(cur, ppl, solo, seen) {
     const k = ppl[0].k, need = ppl.some(x => x.asks.length) && seen !== 'now', none = noRules(cur.prod), fresh = none && cur.prod.kind !== 'cosmetic' && A.activeRows().length === 1;
-    if (cur.taken) return foot2(btn('list', 'Pokaż listę', true), true);
-    const swapBtn = (a, small) => `<button class="n-swap" type="button" data-n="swap">${pic(a.pr, 'sm')}<span><b>Zamień na: ${esc(a.pr.name)}</b><small>${esc(small)}${a.my ? ', ' + esc(A.storeLabel(A.inMyStore(a.pr))) : ''}</small></span></button>`;
+    if (cur.taken) return foot2(btn('list', 'Pokaż listę', true));
+    // 3.0.41: przycisk mówi, dlaczego warto, i otwiera listę. Zamiana dopiero po obejrzeniu powodów.
+    const swapBtn = why => { const l = cur.nAlts, a = l[0]; return `<button class="n-swap" type="button" data-n="alts">${pic(a.pr, 'sm')}<span><b>Zamiennik: ${esc(a.pr.name)}</b><small>${esc(why)}</small></span>${ic(GO)}</button>`; };
     const wait = t => `<div class="n-swap wait" role="status">${t}</div>`;
-    // Nie pasuje: zamiennik albo następny skan. Po nieudanej zamianie najpierw jej cofnięcie.
-    if (k === 'no') {
-      const a = cur.nAlt, take = btn('take', 'Weź mimo to', true);
-      if (cur.swapFrom) return btn('unswap', 'Cofnij zamianę') + foot2(take);
-      if (a === undefined) return wait('Szukam zamiennika…') + foot2(take);
-      return a ? swapBtn(a, a.ask ? 'sprawdź etykietę' : solo ? 'pasuje Ci' : 'pasuje wszystkim') + foot2(take) : foot2(take, true);
-    }
-    if (k === 'trace') return (cur.swapFrom ? btn('unswap', 'Cofnij zamianę') : '') + foot2(btn('take', 'Biorę mimo śladów', true), !cur.swapFrom);
-    if (wantsBetter(cur, ppl)) {
-      const a = cur.nAlt, take = btn('take', 'Do koszyka', true);
-      if (a === undefined) return wait('Szukam lepszego…') + foot2(take);
-      if (a) return swapBtn(a, a.gain) + foot2(take);
-    }
     const undo = cur.swapFrom ? btn('unswap', 'Cofnij zamianę', true) : '', tell = fresh ? btn('profile', 'Czego nie jesz?', true) : '';
-    if (k === 'unk' && !none) {
-      if (needPhoto(cur, ppl)) return fileBtn('Sfotografuj skład') + foot2(undo || (ppl[0].al ? '' : btn('take', 'Do koszyka', true)));
-      if (ppl[0].al) return foot2(undo || btn('take', 'Weź mimo to', true), true);
+    if (k === 'no') {
+      const a = cur.nAlt, take = quiet('take', 'Weź mimo to');
+      if (cur.swapFrom) return btn('unswap', 'Cofnij zamianę') + foot2(take);
+      return (a === undefined ? wait('Szukam zamiennika…') : a ? swapBtn(altWhy(cur)) : '') + foot2(take);
     }
-    return need ? btn('label', 'Sprawdzam etykietę') + foot2(undo || btn('take-home', 'Sprawdzę w domu', true)) : btn('take', 'Do koszyka') + foot2(undo || tell);
+    if (k === 'trace') return (undo ? btn('unswap', 'Cofnij zamianę') : '') + foot2(quiet('take', 'Biorę mimo śladów'));
+    if (wantsBetter(cur, ppl) && cur.nAlt !== null) {
+      const a = cur.nAlt;
+      return (a ? swapBtn(a.gain) : wait('Szukam lepszego…')) + foot2(btn('take', 'Do koszyka', true));
+    }
+    if (k === 'unk' && !none) {
+      if (needPhoto(cur, ppl)) { const sec = undo || (ppl[0].al ? '' : btn('take', 'Do koszyka', true)); return sec ? fileBtn('Sfotografuj skład') + foot2(sec) : foot2(fileBtn('Sfotografuj skład')); }
+      if (ppl[0].al) return (undo ? btn('unswap', 'Cofnij zamianę') : '') + foot2(quiet('take', 'Weź mimo to'));
+    }
+    if (need) return btn('label', 'Sprawdzam etykietę') + foot2(undo || btn('take-home', 'Sprawdzę w domu', true));
+    return undo || tell ? btn('take', 'Do koszyka') + foot2(undo || tell) : foot2(btn('take', 'Do koszyka'));
   }
 
   function lessHtml(p) {
@@ -368,9 +415,10 @@
     const list = ppl.length ? ppl : [{ id: 'me', me: true, name: 'Ty', rs: [], k: 'yes', why: '', asks: [], look: '' }];
     const seen = N.seen(cur, list), t = tilesOf(cur, list, solo, seen), off = A.offRows();
     const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (p.name || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
+    cur.nPpl = list; // przyciski (powód zamiennika) czytają osoby już przy rysowaniu
     put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${rbtn('more', 'Więcej', DOTS)}</div>
       <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : p.name || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
-      <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
+      <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}${t.list.filter(x => x.size === 'half').length > 3 ? ' crowd' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
       ${lessHtml(p)}${A.profile.noScores ? '<p class="n-note">Bez kolorów i słów „dużo” czy „mało”. Ostrzeżenie o alergii zostaje.</p>' : ''}
       <div class="n-foot">${buttons(cur, list, solo, seen)}</div>`);
@@ -402,18 +450,79 @@
     });
     return best;
   }
+  /* Dlaczego ten zamiennik: czego w nim nie widać, a w zeskanowanym produkcie jest. */
+  const altWhy = cur => { const g = uniq(cur.nPpl.flatMap(x => x.rs.filter(r => r.k === 'no').map(r => r.gen))); return 'nie widać ' + (g.length > 3 ? 'tych alergenów' : and(g)); };
+  /* 3.0.41: Lupka wybiera za kupującego. Jeden produkt z krótkim powodem, dwa inne do stuknięcia, liczby dopiero po „Dlaczego ten?”.
+     Kolejność: co już kupujecie albo lubicie, co jest w Waszym sklepie, co jest najbardziej podobne, na końcu ocena składu.
+     Smaku, zapachu i ceny nie znamy, więc podobieństwo i Wasze wcześniejsze zakupy zastępują zgadywanie. */
+  const known = x => A.isFav(x.code) ? 'fav' : ((A.store.get('d-bought', {}) || {})[x.code] || {}).n >= 1 ? 'bought' : '';
+  const stems = x => { const br = fold(x.brand || '').split(/[^a-z0-9]+/); return fold(x.name || '').split(/[^a-z0-9]+/).filter(w => w.length >= 5 && !br.includes(w)).map(w => w.slice(0, 5)); };
+  const alike = (p, x, nar) => { const own = (p.categories || []).slice(-1)[0], s = stems(p); return (!!own && own !== nar && (x.categories || []).includes(own)) || stems(x).some(w => s.includes(w)); };
+  const tiered = (cur, pick, nar) => l => {
+    const p = cur.prod, was = cur.an.score, fine = x => { const s = analyze(x).score; return s != null && (s >= 50 || (was != null && s >= was)); };
+    return pick(l.filter(x => known(x))) || pick(l.filter(x => A.inMyStore(x) && fine(x))) || pick(l.filter(x => alike(p, x, nar) && fine(x))) || pick(l);
+  };
+  /* Wybór innego: oba zdjęcia zamieniają się miejscami, żeby było widać, co się stało. Bez ruchu, gdy telefon ma ograniczone animacje. */
+  function flip(change, was, now) {
+    const el = c => { const b = document.querySelector(`.n [data-n=altsel][data-id="${c}"]`), s = document.querySelector('.n [data-n=swap]'); return b ? b.querySelector('.n-pic') : s && s.dataset.id === c ? document.querySelector('.n-pick>.n-pic') : null; };
+    const at = [was, now].map(c => { const e = el(c); return e && e.getBoundingClientRect(); }); change(); window.scrollTo({ top: 0 });
+    const n = document.querySelector('.n'); if (n) { n.classList.remove('in', 'sub'); n.classList.add('sel'); const s = n.querySelector('.n-pick h2'); if (s) { s.tabIndex = -1; s.focus({ preventScroll: true }); } }
+    if (still()) return;
+    [was, now].forEach((c, i) => { const e = el(c), a = at[i]; if (!e || !a || !e.animate) return; const b = e.getBoundingClientRect(); if (b.width) e.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) scale(${a.width / b.width})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1)' }); });
+  }
+  /* Czym inny produkt różni się od pokazanego: krótkie określenia, najważniejsze pierwsze. */
+  function traits(cur, x, m) {
+    const p = cur.prod, nar = cur.nNar, a = x.nutriments || {}, b = m.nutriments || {}, less = (k, min) => a[k] != null && b[k] != null && b[k] - a[k] >= min && a[k] <= b[k] * 0.75, k = known(x), s = A.inMyStore(x), g = analyze(x).score - analyze(m).score;
+    const t = [k === 'fav' && 'z ulubionych', k === 'bought' && 'już kupowane', s && !A.inMyStore(m) && 'jest w: ' + A.storeLabel(s), alike(p, x, nar) && !alike(p, m, nar) && 'bardziej podobne'];
+    if (!A.profile.noScores) t.push(less('sugars', 2) && 'mniej cukru', less('sat', 1) && 'mniej tłuszczu', less('salt', 0.2) && 'mniej soli', g >= 10 && 'wyższa ocena składu', g <= -10 && 'niższa ocena składu');
+    return t.filter(Boolean).concat(A.profile.noScores ? 'ta sama kategoria' : 'podobny skład');
+  }
+  function alts(cur) {
+    const p = cur.prod; if (!(cur.nAlts || []).length) return answer(cur);
+    if (!cur.nOrd) { // pokazany wybór, potem dwa możliwie różne, potem reszta
+      const [m, ...rest] = cur.nAlts, seen = new Set(), two = rest.filter(a => { const t = traits(cur, a.pr, m.pr).find(y => !seen.has(y) && !/^(podobny|niższa|ta sama)/.test(y)); return t && seen.add(t); }).slice(0, 2);
+      cur.nOrd = [m].concat(two, rest.filter(a => !two.includes(a)));
+    }
+    const l = cur.nOrd, a = l[0], x = a.pr, { pros, cons } = diff(p, cur.an, x, analyze(x)), k = known(x), st = A.inMyStore(x), li = (s, t) => `<li>${sym(s)}<span>${esc(t)}</span></li>`, up = s => s[0].toUpperCase() + s.slice(1);
+    const why = [cur.nPpl[0].k === 'no' ? up(altWhy(cur)) : '', k ? (k === 'fav' ? 'Masz w ulubionych' : 'Już to kupowane') : st ? 'Jest w: ' + A.storeLabel(st) : alike(p, x, cur.nNar) ? 'Podobny rodzaj' : '', pros.length ? up(short(pros)) : ''].filter(Boolean);
+    const others = l.slice(1, cur.nMore ? 99 : 3), left = l.length - 1 - others.length, used = new Set(), tag = o => { const ts = traits(cur, o.pr, x), t = ts.find(y => !used.has(y)) || ts[0]; used.add(t); return t; }; // dwa produkty obok siebie: dwa różne powody
+    put('z|' + p.code + x.code, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>${a === cur.nAlts[0] ? 'Nasz wybór' : 'Twój wybór'}</h1><p>zamiast: ${esc(p.name || 'ten produkt')}</p></div></div>
+      <section class="n-card n-pick">${pic(x)}<h2>${esc(x.name)}</h2><p>${esc([x.brand, x.quantity].filter(Boolean).join(', '))}</p>
+        <ul>${why.map(t => li('yes', t)).join('')}${cons.length ? li('warn', up(short(cons))) : ''}</ul>
+        <button class="n-link" type="button" data-n="altwhy" aria-expanded="${!!cur.nWhy}">Dlaczego ten?</button>
+        ${cur.nWhy ? `<div class="n-pickwhy">${pros.concat(cons).length ? `<table><tr><th>w ${p.drink ? '100 ml' : '100 g'}</th><th>ten</th><th>teraz</th></tr>${pros.concat(cons).map(o => `<tr><td>${esc(o.n)}</td><td><b>${esc(o.is)}</b></td><td>${esc(o.was)}</td></tr>`).join('')}</table>` : ''}
+          <p>Najpierw bierzemy to, co już było kupowane, potem produkty z wybranych sklepów, potem podobny rodzaj, na końcu wyższą ocenę składu. Smaku i ceny nie znamy.</p><button class="n-link" type="button" data-n="see" data-id="${esc(x.code)}">Zobacz cały skład</button></div>` : ''}</section>
+      ${cur.nPpl[0].k === 'no' || a.ask ? '<p class="n-note">Dane z bazy. Przed zakupem sprawdź etykietę.</p>' : ''}
+      ${others.length ? `<h2 class="n-h2">Wolisz coś innego?</h2><div class="n-others">${others.map(o => `<button type="button" data-n="altsel" data-id="${esc(o.pr.code)}">${pic(o.pr, 'sm')}<b>${esc(o.pr.name)}</b><small>${esc(tag(o))}</small></button>`).join('')}</div>${left > 0 ? `<button class="n-link n-morealt" type="button" data-n="altmore">Pokaż jeszcze ${left}</button>` : ''}` : ''}
+      <div class="n-foot">${foot2(btn('swap', 'Zamień', false, ` data-id="${esc(x.code)}" aria-label="Zamień na: ${esc(x.name)}"`))}</div>`);
+  }
+  /* „Dużo mniej cukru i tłuszczu”: słowa zamiast liczb, najwyżej dwie rzeczy o tej samej sile. */
+  const short = l => l[0].k ? `${l[0].much ? 'dużo ' : ''}${l[0].dir} ${and(l.filter(o => o.k && o.much === l[0].much).slice(0, 2).map(o => o.k))}` : l[0].dir;
+  /* Tylko różnice, które coś znaczą, w obie strony („mniej cukru”, ale też „więcej soli”). Najpierw to, czego teraz jest dużo. */
+  function diff(p, an, x, ax) {
+    const f = v => String(Math.round(v * 10) / 10).replace('.', ',') + ' g', pros = [], cons = [], a = p.nutriments || {}, b = x.nutriments || {}; if (A.profile.noScores) return { pros, cons };
+    [['sugars', 'cukru', 2, 'sugars', 'cukier'], ['sat', 'tłuszczu', 1, 'saturated-fat', 'tłuszcz nasycony'], ['salt', 'soli', 0.2, 'salt', 'sól']].map(m => ({ m, was: a[m[0]], is: b[m[0]], hi: nutrientLevel(m[3], a[m[0]], p.drink) === 'high' })).filter(o => o.was != null && o.is != null).sort((q, r) => r.hi - q.hi).forEach(({ m, was, is }) => {
+      const o = { k: m[1], n: m[4], is: f(is), was: f(was) };
+      if (was - is >= m[2] && is <= was * 0.75) pros.push({ ...o, dir: 'mniej', much: is <= was * 0.5 });
+      else if (is - was >= m[2] && was <= is * 0.75) cons.push({ ...o, dir: 'więcej', much: was <= is * 0.5 });
+    });
+    if (an && ax && an.score != null && ax.score != null && Math.abs(ax.score - an.score) >= 10) (ax.score > an.score ? pros : cons).push({ n: 'ocena składu', is: ax.score, was: an.score, dir: ax.score > an.score ? 'wyższa ocena składu' : 'niższa ocena składu' });
+    return { pros, cons };
+  }
   async function findAlt(cur) {
     cur.nAltBusy = true; let a = null;
     const p = cur.prod, wait = new Promise(r => setTimeout(() => r(null), 5000));
     try {
       if (p.kind === 'food' && (p.categories || []).length) a = await Promise.race([wait, (async () => {
-        const g = await A.pickCompareCats(p, c => A.fetchCategory(c)), use = (A.withDetail ? g.list.map(A.withDetail) : g.list).filter(x => A.sameUse(p, x)), nar = g.cats[0];
-        const near = nar ? use.filter(x => (x.categories || []).includes(nar)) : use, pick = cur.nPpl[0].k !== 'no' ? l => betterPick(cur, l) : l => A.familyAltPick(p, l);
-        return await A.sureAlt(near, pick) || (nar && cur.nPpl[0].k === 'no' ? A.sureAlt(use, pick) : null);
+        const g = await A.pickCompareCats(p, c => A.fetchCategory(c)), use = (A.withDetail ? g.list.map(A.withDetail) : g.list).filter(x => A.sameUse(p, x)), nar = cur.nNar = g.cats[0];
+        const near = nar ? use.filter(x => (x.categories || []).includes(nar)) : use, pick = tiered(cur, cur.nPpl[0].k !== 'no' ? l => betterPick(cur, l) : l => A.familyAltPick(p, l), nar);
+        const l = await A.sureAlt(near, pick, 5); if (l.length > 1 || !nar || cur.nPpl[0].k !== 'no') return l;
+        return l.concat((await A.sureAlt(use.filter(x => !l.some(y => y.pr.code === x.code)), pick, 5)).slice(0, 5 - l.length));
       })()]);
     } catch (e) { a = null; }
-    cur.nAlt = a || null; cur.nAltBusy = false;
-    if (A.currentProduct() === cur && (cur.nv || 'a') === 'a' && A.current.screen === 'product') draw();
+    cur.nAlts = a || []; cur.nAlt = cur.nAlts[0] || null; cur.nAltBusy = false;
+    const hs = history.state || {}; if (!cur.nv && hs.nv === 'z' && hs.c === p.code && cur.nAlt) cur.nv = 'z'; // powrót z „Zobacz cały skład”
+    if (A.currentProduct() === cur && ['a', 'z'].includes(cur.nv || 'a') && A.current.screen === 'product') draw();
   }
 
   /* „Dlaczego?”: powód jednej osoby (albo jeden powód) i jej składnik w składzie. */
@@ -421,7 +530,7 @@
     const solo = cur.nSolo, tiles = cur.nTiles.filter(t => t.k !== 'plain'), p = cur.prod;
     const items = solo ? tiles : cur.nPpl.map(x => ({ id: x.id, k: x.k, name: x.name, why: x.why }));
     const sel = items.find(t => t.id === cur.narg) || items[0]; if (!sel) return answer(cur);
-    const rs = solo ? cur.nPpl[0].rs.filter(r => sel.id === 'yes' ? r.k === 'yes' : r.k === sel.k && (r.k === 'ask' || (r.k === 'unk' && r.al) || r.t === sel.id.split('|')[1])) : cur.nPpl.find(x => x.id === sel.id).rs;
+    const rs = solo ? cur.nPpl[0].rs.filter(r => sel.id === 'yes' ? r.k === 'yes' : r.k === sel.k && (r.k === 'ask' || (r.k === 'unk' && r.al) || sel.id.endsWith('|*') || r.t === sel.id.split('|')[1])) : cur.nPpl.find(x => x.id === sel.id).rs;
     const bad = rs.filter(r => ['no', 'trace', 'soft', 'warn', 'mid'].includes(r.k) && r.words), top = rs[0] || { k: 'yes' }, has = !!String(p.ingredients || '').trim(), [main, tr] = sides(p);
     const st = has && !(cur.local || p.localIngr) ? ingredientsState(p.ingredients) : '', alien = has && ingredientsState(p.ingredients) === 'foreign';
     let any = false; const now = N.seen(cur, cur.nPpl) === 'now', ok = t => t.k === 'ask' && now ? ' seen' : '';
@@ -435,11 +544,11 @@
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
       : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? ({ pl: 'w bazie', cut: 'urwany', foreign: 'nie po polsku' }[ingredientsState(p.ingredients)]) : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
     put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([p.name || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
-      <div class="nt nt-${sel.k}${ok(sel)} nt-head"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
+      <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
       ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
       <section class="n-card n-ing"><header><h2>Skład</h2><span>${src}</span></header><div class="n-txt">${has ? body : `<p class="n-blank">${cur.snapshot && p.ingOk ? 'Skład pokażemy po połączeniu z internetem' : 'Nie mamy składu'}</p><i></i><i></i><i></i>`}${note ? `<p class="n-strong">${esc(note)}</p>` : ''}</div>
       ${facts ? `<div class="n-facts">${facts}</div><small>${top.cell && wp ? `w ${per} produktu` : cur.local || p.localIngr ? (p.via === 'photo' ? 'Zdjęcie czytał telefon, mógł się pomylić.' : 'Skład zostaje w Twoim telefonie.') : 'Bazę tworzą ludzie, może być nieaktualna.'}</small>` : ''}</section>
-      <div class="n-foot">${btn('back', 'Wróć do odpowiedzi')}${has ? btn('full', 'Pełny skład', true) : ''}</div>`);
+      <div class="n-foot">${foot2(has ? btn('full', 'Pełny skład', true) : btn('back', 'Wróć', true))}</div>`);
   }
 
   /* Pełny skład i wartości. */
@@ -459,15 +568,17 @@
       ${scoreCard(cur)}${nut ? `<section class="n-card"><h2>W ${per}</h2><table>${nut}</table></section>` : ''}
       ${adds ? `<section class="n-card"><h2>${p.kind === 'cosmetic' ? 'Składniki z uwagami' : 'Dodatki'}</h2>${adds}</section>` : ''}
       <p class="n-note">${cur.local ? 'Skład wpisany przez Ciebie, zapisany tylko w tym telefonie.' : `Dane: <a href="${off}" target="_blank" rel="noopener">${p.source === 'obf' ? 'Open Beauty Facts' : 'Open Food Facts'}</a> (licencja ODbL). Baza może być niepełna. Przy alergii zawsze sprawdź etykietę.`}</p>
-      <div class="n-foot">${btn('back', 'Wróć')}${cur.local ? '' : '<button class="n-btn sec" type="button" data-act="report">Zgłoś błąd</button>'}</div>`);
+      <div class="n-foot">${foot2(cur.local ? btn('back', 'Wróć', true) : '<button class="n-btn sec" type="button" data-act="report">Zgłoś błąd</button>')}</div>`);
   }
 
   /* „Sprawdzam etykietę”. */
   function label(cur) {
     const ppl = cur.nPpl.filter(x => x.asks.length), words = uniq(ppl.flatMap(x => x.asks.flatMap(r => r.list || [])));
-    const who = ppl.map(x => `${cur.nSolo ? 'Szukaj' : x.name + ': szukaj'} ${askNames(uniq(x.asks.map(r => r.gen)))}.`).join(' ');
+    const by = new Map(); ppl.forEach(x => x.asks.forEach(r => { const g = by.get(r.t) || by.set(r.t, { l: r.list || [], w: [] }).get(r.t); g.w.push(x.name); })); const long = by.size > 2;
+    const who = long ? '' : ppl.map(x => `${cur.nSolo ? 'Szukaj' : x.name + ': szukaj'} ${askNames(uniq(x.asks.map(r => r.gen)))}.`).join(' ');
+    const rows = () => [...by].map(([t, g]) => `<li><b>${esc(t)}</b><span>${esc(g.l.filter(w => low(w) !== low(t)).join(', '))}</span>${cur.nSolo || by.size < 2 ? '' : `<small>${esc(g.w.length === ppl.length && ppl.length > 1 ? 'wszyscy' : g.w.join(', '))}</small>`}</li>`).join('');
     put('l|' + cur.prod.code, `<div class="n-bar">${rbtn('back', 'Wróć', BACK)}${pic(cur.prod, 'sm')}</div><h1 class="n-big">Czy na opakowaniu jest któreś z tych słów?</h1><p class="n-lead">${esc(who)} Sprawdź też zdanie „może zawierać”.</p>
-      <ul class="n-card n-words">${words.map(w => `<li>${esc(w)}</li>`).join('')}</ul><div class="n-foot">${btn('label-ok', 'Nie ma żadnego, biorę')}${btn('label-bad', 'Jest, zostawiam', true)}</div>`);
+      ${long ? `<ul class="n-card n-wrows">${rows()}</ul>` : `<ul class="n-card n-words">${words.map(w => `<li>${esc(w)}</li>`).join('')}</ul>`}<div class="n-foot">${btn('label-ok', 'Nie ma żadnego, biorę')}${btn('label-bad', 'Jest, zostawiam', true)}</div>`);
   }
 
   /* „Więcej”: wszystko, co było na dawnym ekranie produktu. */
@@ -572,11 +683,11 @@
     if (v === 'r') return reading(cur);
     if (cur.missing) return N.missing(cur);
     if (!cur.nPpl || v === 'a') answer(cur);
-    ({ w: why, f: full, l: label, m: more }[v] || (() => { }))(cur);
+    ({ w: why, f: full, l: label, m: more, z: alts }[v] || (() => { }))(cur);
   }
   function open(v, arg, replace) {
     const cur = A.currentProduct(); if (!cur) return;
-    cur.nv = v; cur.narg = arg;
+    cur.nv = v; cur.narg = arg; dir = replace ? '' : 'fwd';
     history[replace ? 'replaceState' : 'pushState']({ nv: v, narg: arg, c: cur.prod.code }, '', location.href);
     draw();
   }
@@ -585,7 +696,7 @@
     if (!cur || !cur.prod || !m || m[1] !== cur.prod.code) return;
     const s = e.state && e.state.c === cur.prod.code ? e.state : {};
     grab(); cur.nv = s.nv === 'r' ? 'a' : s.nv || 'a'; cur.narg = s.narg;
-    if (cur.nOld) { cur.nOld = false; last = ''; }
+    dir = N.jump ? '' : 'back'; N.jump = false; if (cur.nOld) { cur.nOld = false; last = ''; }
     if (A.current.screen === 'product') draw();
   });
 
@@ -599,7 +710,10 @@
     cur.nPpl = null; draw(); return true;
   };
   const oldRender = A.render;
-  A.render = () => { oldRender(); const full = A.current.screen === 'product' && !!box().querySelector('.n'); document.body.classList.toggle('n-full', full); if (!full) last = ''; paintBar(); };
+  A.render = () => {
+    const was = document.body.classList.contains('n-full'); oldRender(); const full = A.current.screen === 'product' && !!box().querySelector('.n'); document.body.classList.toggle('n-full', full); if (!full) last = ''; paintBar();
+    if (was && !full && !still()) { const s = [...document.querySelectorAll('main .screen')].find(x => x.offsetParent); if (s) s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: FADE }); } // wyjście na inny ekran: samo rozjaśnienie
+  };
   const oldMark = A.markCameraScan;
   A.markCameraScan = code => { N.scanned = { code: String(code).replace(/\D/g, ''), at: Date.now() }; if (oldMark) oldMark(code); };
   const oldOpen = A.openCode;
@@ -653,11 +767,17 @@
     else if (n === 'fav') { const on = A.toggleFav(cur.prod, cur.pm); A.toast(on ? 'Dodano do ulubionych.' : 'Usunięto z ulubionych.'); draw(); }
     else if (n === 'old') { history.pushState({ nv: 'old', c: cur.prod.code }, '', location.href); cur.nOld = true; last = ''; document.body.classList.remove('n-full'); paintBar(); if (cur.missing) A.redrawMissing(cur); else A.rerenderProduct(); window.scrollTo({ top: 0 }); }
     else if (n === 'look-old') N.set(false);
+    else if (n === 'alts') { cur.nMore = cur.nWhy = false; cur.nOrd = null; open('z'); }
+    else if (n === 'altwhy') { cur.nWhy = !cur.nWhy; draw(); }
+    else if (n === 'altsel') { const o = cur.nOrd, i = o.findIndex(x => x.pr.code === id); if (i > 0) flip(() => { [o[0], o[i]] = [o[i], o[0]]; cur.nWhy = false; draw(); }, o[0].pr.code, id); }
+    else if (n === 'altmore') { cur.nMore = true; draw(); }
+    else if (n === 'see') A.go('#/p/' + id);
     else if (n === 'swap') {
-      const a = cur.nAlt, p = cur.prod; if (!a) return;
+      const a = (cur.nAlts || []).find(x => x.pr.code === id), p = cur.prod; if (!a) return;
       N.swap = { from: p.code, to: a.pr.code, name: p.name || 'poprzedni produkt', s: snap() };
       A.swapTo(p.code, { name: a.pr.name, code: a.pr.code, pct: a.min, categories: a.pr.categories }); A.$('toast').hidden = true; A.track('n-zamiana');
-      A.go('#/p/' + a.pr.code);
+      const go = () => A.go('#/p/' + a.pr.code);
+      if (cur.nv === 'z') { N.jump = true; window.addEventListener('popstate', go, { once: true }); history.back(); } else go(); // „Wstecz” po zamianie wraca do odpowiedzi, nie do listy zamienników
     } else if (n === 'unswap') { const s = N.swap; if (!s) return; back(s.s); N.swap = null; history.back(); }
     else if (n === 'kind') { grab(); form.kind = id; form.msg = ''; draw(); }
     else if (n === 'tr') { grab(); form.tr = id; form.msg = ''; draw(); }

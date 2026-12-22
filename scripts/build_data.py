@@ -486,6 +486,7 @@ def build(products, pop, out, built=None, log=print, prev_hist=None):
             'scanTiers': scan_tiers(pop),
             # 3.0.35: ile produktów ma pełny skład po polsku, a ile ma tylko zaznaczone alergeny (przy alergii: „nie wiemy”).
             'ingOk': sum(1 for p in products.values() if p.get('ing_ok')),
+            'nutriscore': sum(1 for p in products.values() if p.get('nutriscore_grade') in ('a', 'b', 'c', 'd', 'e')),  # 3.0.41: ile produktów ma literę Nutri-Score
             'allergensNoIng': sum(1 for p in products.values() if p.get('allergens_tags') and not p.get('ing_ok'))}
     write_json(os.path.join(out, 'meta.json'), meta)
     log(f'Pełny skład po polsku: {meta["ingOk"]}; alergeny bez składu: {meta["allergensNoIng"]}.')

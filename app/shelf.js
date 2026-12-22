@@ -69,8 +69,9 @@ const Shelf = (() => {
     return out;
   }
   function splitSpeech(text) {
-    const parts = clean(text, 600).split(/\s*(?:;|(?<!\d)[,.]|[,.](?!\d))\s*|\s+(?:a\s+także|a\s+takze|oraz|i|przecinek|kropka|średnik|srednik|potem|następnie|nastepnie|plus|jeszcze|też|tez)\s+/i)
-      .map(p => { let t = p.trim(); while (FILLER.test(t)) t = t.replace(FILLER, ''); return t.replace(/\s+(?:przecinek|kropka)$/i, ''); }).filter(Boolean).flatMap(splitWords);
+    // „1,5” i „1.5” to jedna liczba. Bez (?<!…): iPhone z systemem starszym niż 16.4 nie wczytałby całego pliku.
+    const parts = clean(text, 600).replace(/(\d)([,.])(?=\d)/g, (m, x, y) => x + (y === ',' ? '\u0001' : '\u0002')).split(/\s*[;,.]\s*|\s+(?:a\s+także|a\s+takze|oraz|i|przecinek|kropka|średnik|srednik|potem|następnie|nastepnie|plus|jeszcze|też|tez)\s+/i)
+      .map(p => { let t = p.replace(/\u0001/g, ',').replace(/\u0002/g, '.').trim(); while (FILLER.test(t)) t = t.replace(FILLER, ''); return t.replace(/\s+(?:przecinek|kropka)$/i, ''); }).filter(Boolean).flatMap(splitWords);
     return parts.map(p => {
       const w = p.split(' ');
       // Liczebnik na początku albo przed jednostką/na końcu („mleko dwa litry”, „jogurt trzy”) → cyfra; mówiona jednostka → skrót.

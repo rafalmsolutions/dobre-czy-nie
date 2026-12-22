@@ -287,5 +287,8 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
   ok(D.rankForUser(L, N).map(x => x.pr.code).join() === '5900000000102', 'polecane: nie proponujemy produktu bez składu przy alergii');
   ok(['mleko pasteryzowane, żywe kultury bakterii', '100% sok jabłkowy', 'cukier', 'woda, sól', 'kawa ziarnista', 'mleko', 'olej rzepakowy'].every(D.ingredientsReadable), 'polski skład rozpoznany');
   ok(!['sugar, milk', 'Zucker', 'cukor, mlieko, čokoláda', 'zucchero, nocciole', 'cukrus, miltai', '', '  ', '12'].some(D.ingredientsReadable), 'obcy skład rozpoznany jako obcy'); }
+{ // starszy iPhone (iOS poniżej 16.4) nie zna (?<=…) i (?<!…): jeden taki zapis zatrzymuje cały plik
+  const dir = path.join(__dirname, '..', 'app'), bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /\(\?<[=!]/.test(fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\/ .*$/gm, '')));
+  ok(!bad.length, 'bez zapisów, których nie zna starszy iPhone: ' + bad.join()); }
 console.log(`unit-d: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

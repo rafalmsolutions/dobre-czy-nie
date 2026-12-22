@@ -16,6 +16,19 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowy wygląd: duża rodzina i „Skanuj” w jednym miejscu (22.12.2026, wersja 3.0.41)
+
+- „Skanuj” ma na każdym ekranie produktu to samo miejsce (prawy dolny róg), rozmiar i kolor, zawsze z podpisem. Wzór: Material 3, główna akcja w prawym dolnym rogu. „Weź mimo to” i „Biorę mimo śladów” to teraz spokojny link, a nie przycisk.
+- Cztery i więcej alergii jednej osoby w składzie: jeden kafel „5 alergenów, są: mleko, gluten…”. Cztery i więcej osób z alergenem: siatka po dwa, bez przewijania na zwykłym telefonie.
+- Trzy i więcej osób z „sprawdź etykietę” albo „nie wiemy”: jeden kafel „Wszyscy” albo „3 osoby” z imionami. Przy wielu alergenach podajemy nazwy i liczbę pozostałych („i 2 inne”).
+- „Sprawdzam etykietę” przy więcej niż dwóch alergenach: lista według alergenu, z imionami osób, których dotyczy.
+- „Nie dla Was” zamiast „Nie dla nikogo z Was”. Słowa się nie łamią, a „i”, „w”, „z” i liczby z jednostką nie zostają same na końcu wiersza (`typo` w `app/ui-n.js`).
+- **Zamiennik: Lupka wybiera, człowiek nie porównuje.** Ekran „Nasz wybór” pokazuje jeden produkt i najwyżej cztery krótkie powody (czego nie widać w składzie, skąd wybór, co lepiej, co gorzej), bez liczb. Pod nim dwa inne do stuknięcia, każdy z innym powodem. Liczby i zasada wyboru są pod „Dlaczego ten?”.
+- Kolejność (`tiered`): ulubione i już kupowane, potem wybrane sklepy, potem podobny rodzaj (kategoria lub słowa z nazwy), na końcu ocena składu. Alergie i diety sprawdzamy wcześniej i nic ich nie omija. Produktu z oceną poniżej 50 i gorszą niż zeskanowany nie wybieramy za sam sklep ani podobieństwo. Smaku, zapachu i ceny nie znamy i mówimy o tym. Dane o zakupach zostają w telefonie.
+- Przejścia między ekranami produktu według Material 3: podekran wjeżdża z boku o 30 px, „Wstecz” rusza w drugą stronę, przycisk zamiennika rozrasta się w kartę, „Sprawdzam…” przenika w odpowiedź. Trwają do 350 ms, dolne przyciski stoją w miejscu, a treść jest w dokumencie od razu. Przy ograniczonych animacjach w telefonie przejść nie ma.
+- Usunięte zapisy `(?<!…)` z rozdzielania podyktowanej listy: iPhone z systemem starszym niż 16.4 nie wczytałby całego pliku.
+- Kopia danych liczy, ile produktów ma literę Nutri-Score (`nutriscore` w `meta.json`).
+
 ## Zamienniki sprawdzane na pełnych danych (22.12.2026, wersja 3.0.40)
 
 Zgłoszenie: osobie z alergią na mleko aplikacja zaproponowała zamiast jogurtu 5903767003527 twaróg 5900120070066. W bazie twaróg nie ma zaznaczonego alergenu, a w polu na polski skład jest „Pasteurised Skimmed Milk”. Nasza kopia nie ma tekstu składu, więc wyglądał na produkt bez mleka. Dotyczyło obu wyglądów.

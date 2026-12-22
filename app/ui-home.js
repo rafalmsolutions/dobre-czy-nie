@@ -340,12 +340,15 @@
   A.loadDetails = codes => loadDetails(codes);
   /* 3.0.40: zamiennik polecamy dopiero po sprawdzeniu na pełnych danych (ze składem). Kopia kategorii nie ma tekstu składu, więc twaróg
      bez zaznaczonego alergenu wyglądał na produkt bez mleka. pick(lista) wybiera najlepszy; bez pełnych danych nie polecamy niczego. */
-  A.sureAlt = async (list, pick) => {
+  A.sureAlt = async (list, pick, max) => {
     const tops = []; let l = list;
     while (tops.length < 12) { const a = pick(l); if (!a) break; tops.push(a.pr.code); l = l.filter(x => x.code !== a.pr.code); }
-    if (!tops.length) return null;
+    if (!tops.length) return max ? [] : null;
     await loadDetails(tops);
-    return pick(list.filter(x => tops.includes(x.code) && DET.get(x.code)).map(withDetail));
+    let sure = list.filter(x => tops.includes(x.code) && DET.get(x.code)).map(withDetail);
+    if (!max) return pick(sure);
+    const out = []; while (out.length < max) { const a = pick(sure); if (!a) break; out.push(a); const nm = fold(a.pr.name); sure = sure.filter(x => x.code !== a.pr.code && fold(x.name) !== nm); } // ta sama nazwa (inna wielkość) nie zajmuje drugiego miejsca
+    return out;
   };
   /* Czy ktoś z kupujących ma wykluczenia (wtedy zamienniki tylko sprawdzone). */
   A.strictAlts = () => (A.activeRows ? A.activeRows() : [{ p: A.profile }]).some(r => { const p = cleanProfile(r.p); return p.allergens.length + p.diet.length + p.avoid.length + p.custom.length > 0; });
