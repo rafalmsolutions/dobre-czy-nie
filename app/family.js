@@ -51,7 +51,7 @@
   const low = s => String(s || '').toLowerCase();
 
   /* 3.0.35: czy ktoś z tych, dla których teraz liczymy, ma alergię (alergeny albo dieta bezglutenowa). */
-  const allergicP = p => !!(p && ((p.allergens || []).length || (p.diet || []).includes('glutenfree')));
+  const allergicP = A.allergicP = p => !!(p && ((p.allergens || []).some(k => !(p.soft || []).includes(k)) || (p.diet || []).includes('glutenfree')));
   A.allergicNow = () => A.family.length ? A.activeRows().some(r => allergicP(r.p)) : allergicP(A.profile);
   const askWhy = m => 'nie widać ' + m.askGen + ', sprawdź etykietę' + (m.tracesKnown ? '' : ' (o śladach nie wiemy)');
 

@@ -14,15 +14,16 @@
   const saved = A.store.get('look', '');
   N.on = saved === 'nowy' || (A.CFG.newLook === true && saved !== 'stary');
   // Adres po włączeniu wraca do /app/, więc mówimy, że się udało i gdzie to widać.
-  if (N.told) addEventListener('load', () => setTimeout(() => A.toast(N.told === 'nowy' ? 'Nowy wygląd włączony. Zobaczysz go w skanerze i po skanie.' : 'Wrócił stary wygląd.', '', 8000), 1800));
+  if (N.told) addEventListener('load', () => setTimeout(() => A.toast(N.told === 'nowy' ? 'Nowy wygląd włączony. Do starego wrócisz w: Rodzina, Ustawienia.' : 'Wrócił stary wygląd.', '', 8000), 1800));
   N.set = on => { A.store.set('look', on ? 'nowy' : 'stary'); location.reload(); };
   if (!N.on) return;
 
   const FONT = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap';
-  ['n.css', FONT].forEach(h => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
+  ['n.css', 'n2.css', FONT].forEach(h => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
   document.body.classList.add('look-n');
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-  const dark = () => { document.body.classList.toggle('n-dark', !!(mq && mq.matches)); paintBar(); };
+  const dark = () => { const t = A.settings.theme; document.body.classList.toggle('n-dark', t === 'dark' || (t !== 'light' && !!(mq && mq.matches))); document.documentElement.style.colorScheme = t === 'dark' || t === 'light' ? t : ''; paintBar(); };
+  N.theme = dark;
   const barMeta = document.querySelector('meta[name=theme-color]'), oldBar = barMeta ? barMeta.content : '';
   function paintBar() {
     if (!barMeta) return;
@@ -91,10 +92,11 @@
      Kolejność: im niżej, tym ważniejsze. Ślady są przed „nie wiemy” (3.0.35). Brak danych poza alergią jest mniej ważny niż „dużo”. */
   const RANK = { no: 0, trace: 1, unk: 2, soft: 3, warn: 4, unk2: 4.5, ask: 5, na: 5.5, mid: 6, yes: 7 };
   const rk = r => RANK[r.k === 'unk' && !r.al ? 'unk2' : r.k];
-  const allergyItems = p => p.allergens.map(k => { const o = PROFILE_OPTIONS.allergens.find(x => x.key === k); return { key: k, fail: o.label, tr: o.label, gen: o.gen, t: o.label, words: o.words, list: LABEL[k] || [low(o.label)], pl: PLUR.has(k) }; })
-    .concat(p.diet.includes('glutenfree') && !p.allergens.includes('gluten') ? [(o => ({ key: 'gluten', fail: 'Bezglutenowa', tr: 'Gluten', gen: o.gen, t: 'Gluten', words: o.words, list: LABEL.gluten }))(PROFILE_OPTIONS.allergens.find(x => x.key === 'gluten'))] : [])
-    // Własne składniki: traktujemy jak alergię, dopóki nie da się w profilu wybrać „tylko nie chcę” (ostrożniej).
-    .concat(p.custom.map(c => ({ key: 'c:' + c, own: true, fail: cap(c), tr: c, unk: c, gen: c, t: cap(c), words: customMatcher(c), list: [c] })));
+  const isSoft = (p, k) => (p.soft || []).includes(k);
+  const allergyItems = p => p.allergens.filter(k => !isSoft(p, k)).map(k => { const o = PROFILE_OPTIONS.allergens.find(x => x.key === k); return { key: k, fail: o.label, tr: o.label, gen: o.gen, t: o.label, words: o.words, list: LABEL[k] || [low(o.label)], pl: PLUR.has(k) }; })
+    .concat(p.diet.includes('glutenfree') && (!p.allergens.includes('gluten') || isSoft(p, 'gluten')) ? [(o => ({ key: 'gluten', fail: 'Bezglutenowa', tr: 'Gluten', gen: o.gen, t: 'Gluten', words: o.words, list: LABEL.gluten }))(PROFILE_OPTIONS.allergens.find(x => x.key === 'gluten'))] : [])
+    // Własne składniki: jak alergia, dopóki ktoś nie wybierze w Rodzinie „Nie chce” (ostrożniej).
+    .concat(p.custom.filter(c => !isSoft(p, 'c:' + fold(c))).map(c => ({ key: 'c:' + c, own: true, fail: cap(c), tr: c, unk: c, gen: c, t: cap(c), words: customMatcher(c), list: [c] })));
   function reasons(prod, an, prof) {
     const p = cleanProfile(prof), m = matchProfile(prod, an, p), out = [];
     const fail = l => m.fails.find(f => f.label === l), unk = l => m.unknowns.includes(l);
@@ -120,6 +122,14 @@
       else if (unk(o.unk || o.fail)) out.push(Object.assign(base, { k: 'unk', why: low(o.t) + '?', solo: 'nie wiemy' }));
       else out.push(Object.assign(base, { k: 'ask', why: 'nie widać ' + base.gen, solo: 'nie widać' }));
     });
+    // 4.0: „Nie chce” (bez alergii): mówimy tylko, gdy jest w składzie. Bez śladów i bez prośby o etykietę.
+    p.allergens.filter(k => isSoft(p, k)).map(k => { const o = PROFILE_OPTIONS.allergens.find(x => x.key === k); return { l: o.label, t: o.label, gen: o.gen, words: o.words, u: o.label }; })
+      .concat(p.custom.filter(c => isSoft(p, 'c:' + fold(c))).map(c => ({ l: cap(c), t: cap(c), gen: '„' + c + '”', words: customMatcher(c), u: c }))).forEach(o => {
+        const f = fail(o.l), w = f ? foundIn(prod, o.words) : [];
+        if (f) out.push({ k: 'soft', t: o.t, words: o.words, why: w.length ? (w.length > 1 ? 'są: ' : 'jest ') + and(w) : 'jest ' + low(o.t), solo: w.length ? and(w) + ', a nie chcesz' : 'jest w składzie' });
+        else if (unk(o.u)) out.push({ k: 'unk', t: o.t, why: low(o.t) + '?', solo: 'nie wiemy', find: low(o.t) });
+        else out.push({ k: 'yes', t: o.t, why: 'bez ' + o.gen, solo: 'nie ma' });
+      });
     p.diet.filter(k => k !== 'glutenfree').forEach(k => {
       const o = PROFILE_OPTIONS.diet.find(x => x.key === k), d = DIET[k] || { t: o.label, ok: 'pasuje', unk: low(o.label) + '?' }, l = o.label + (o.approx ? ' (orientacyjnie)' : ''), f = fail(l);
       const w = f && d.words ? foundIn(prod, d.words) : [], kat = f && /^to (.+) \(kategoria/.exec(f.why || '');
@@ -153,6 +163,8 @@
   /* 3.0.41: „mleko, gluten, orzechy i 2 inne”: przy wielu alergiach nazwy alergenów zamiast składników, reszta policzona, nigdy pominięta po cichu. */
   const few = (l, max) => l.length <= max ? and(l) : l.slice(0, max).join(', ') + ' i ' + (l.length - max) + ' ' + plural(l.length - max, 'inny', 'inne', 'innych');
   /* Osoby (albo – przy jednej osobie – powody) jako kafle. */
+  /* Czego brakuje w bazie (skład, wartości albo zdjęcie) – tylko wtedy jest co uzupełniać. */
+  N.lacks = (p, snap) => { if (!A.CFG.offProxyUrl || p.kind !== 'food' || p.source !== 'off') return false; const m = A.missingParts(p, snap); return m.ingr || m.nut || m.name || (m.front && !A.frontSent(p.code)); };
   N.people = cur => {
     const { prod, an } = cur, noScores = !!A.profile.noScores, act = A.activeRows(), rows = act.length > 1 && noRules(prod) ? act.slice(0, 1) : act;
     return rows.map(r => {
@@ -254,7 +266,7 @@
   function put(view, html, opts) {
     if (last && last !== view && !view.startsWith('a|') && !view.startsWith('load|')) A.$('toast').hidden = true; // komunikat z poprzedniego ekranu nie zasłania nowego
     const el = box(), key = view, same = last === key && el.querySelector('.n'), act = document.activeElement, keep = same && el.contains(act) ? [act.dataset.n, act.dataset.id, act.id] : null, tr = leaving(el, view);
-    el.innerHTML = `<div class="n n-v-${view.split('|')[0]}${same ? '' : tr && tr.kind !== 'through' ? ' sub' : ' in'}${opts && opts.navy ? ' n-navy' : ''}">${html}</div>`;
+    el.innerHTML = `<div data-v="${esc(view)}" class="n n-v-${view.split('|')[0]}${same ? '' : tr && tr.kind !== 'through' ? ' sub' : ' in'}${opts && opts.navy ? ' n-navy' : ''}">${html}</div>`;
     typo(el); document.body.classList.add('n-full'); paintBar();
     // Bardzo duży tekst (telefon albo przeglądarka): kafle jeden pod drugim, przyciski płyną z treścią.
     document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
@@ -262,6 +274,19 @@
     else if (!same && last) { window.scrollTo({ top: 0 }); const h = el.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
     last = key; if (tr) entering(el, tr);
   }
+
+  /* ---------- Wspólne dla wszystkich ekranów (4.0) ---------- */
+  /* Ekran poza odpowiedzią (Zakupy, Szukaj, Historia, Rodzina…). Zachowuje fokus przy odświeżeniu tego samego widoku. */
+  N.screen = (id, view, html, o = {}) => {
+    const el = A.$(id), was = el.querySelector('.n'), same = !!was && was.dataset.v === view, act = document.activeElement;
+    const keep = same && el.contains(act) && act !== document.body ? { id: act.id, n: act.dataset.x || act.dataset.n, d: act.dataset.id, at: act.selectionStart } : null;
+    el.innerHTML = `<div data-v="${esc(view)}" class="n n-s${o.nav === false ? '' : ' tabs'}${o.cls ? ' ' + o.cls : ''}">${html}</div>`;
+    typo(el); document.body.classList.add('n-full'); document.body.classList.toggle('n-tabs', o.nav !== false); paintBar(); N.paintNav(); large();
+    if (keep) { const b = keep.id ? A.$(keep.id) : [...el.querySelectorAll('[data-x],[data-n]')].find(x => (x.dataset.x || x.dataset.n) === keep.n && x.dataset.id === keep.d); if (b) { b.focus({ preventScroll: true }); if (keep.at != null && b.setSelectionRange) try { b.setSelectionRange(keep.at, keep.at); } catch (e) { } } }
+    return el.querySelector('.n');
+  };
+  const large = () => document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
+  N.h = { and, low, cap, uniq, few: (l, m) => few(l, m), sym, shape, ic, btn, rbtn, pic, typo, foot2: l => foot2(l), quiet: (n, t) => quiet(n, t), day: t => day(t), BACK, X, GO, EASE, FADE, still, hit, ART, reasons, allergyItems, noRules };
 
   N.loading = code => {
     put('load|' + code, `${rbtn('leave', 'Zamknij', X, 'on-navy')}${LENS('<i class="n-wait"></i>')}<div class="n-sheet"><h1>Sprawdzam…</h1><p role="status">Kod ${esc(code)}</p></div>`, { navy: true });
@@ -414,17 +439,17 @@
     const ppl = N.people(cur).sort((a, b) => rk(a) - rk(b)), solo = A.activeRows().length === 1 || noRules(cur.prod), p = cur.prod;
     const list = ppl.length ? ppl : [{ id: 'me', me: true, name: 'Ty', rs: [], k: 'yes', why: '', asks: [], look: '' }];
     const seen = N.seen(cur, list), t = tilesOf(cur, list, solo, seen), off = A.offRows();
-    const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (p.name || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
+    const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (N.nm(p.name) || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
     cur.nPpl = list; // przyciski (powód zamiennika) czytają osoby już przy rysowaniu
     put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${rbtn('more', 'Więcej', DOTS)}</div>
-      <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : p.name || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
+      <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : N.nm(p.name) || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}${t.list.filter(x => x.size === 'half').length > 3 ? ' crowd' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
       ${lessHtml(p)}${A.profile.noScores ? '<p class="n-note">Bez kolorów i słów „dużo” czy „mało”. Ostrzeżenie o alergii zostaje.</p>' : ''}
       <div class="n-foot">${buttons(cur, list, solo, seen)}</div>`);
     cur.nPpl = list; cur.nSolo = solo; cur.nTiles = t.list;
     if ((list[0].k === 'no' || wantsBetter(cur, list)) && cur.nAlt === undefined && !cur.nAltBusy) findAlt(cur);
-    if (cur.nBuzz) { cur.nBuzz = false; try { if (navigator.vibrate) navigator.vibrate({ no: [70, 50, 70, 50, 140], trace: [60, 60, 60], unk: [60, 60, 60], warn: [40, 60, 40], soft: [40, 60, 40] }[list[0].k] || 30); } catch (e) { } }
+    if (cur.nBuzz) { cur.nBuzz = false; try { if (navigator.vibrate && A.settings.sound !== false) navigator.vibrate({ no: [70, 50, 70, 50, 140], trace: [60, 60, 60], unk: [60, 60, 60], warn: [40, 60, 40], soft: [40, 60, 40] }[list[0].k] || 30); } catch (e) { } }
   }
   /* 3.0.38: lepszy produkt także bez alergii: gdy czegoś jest dużo albo ocena składu jest poniżej 50. */
   const highs = ppl => ppl.flatMap(x => x.rs.filter(r => r.k === 'warn' && r.watch));
@@ -557,7 +582,7 @@
     const wp = top.k === 'warn' || top.k === 'mid' || top.k === 'yes', cell = (k, v, on) => `<div${on ? ` class="on-${top.k}"` : ''}><span>${k}</span><b>${esc(v)}</b></div>`;
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
       : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? ({ pl: 'w bazie', cut: 'urwany', foreign: 'nie po polsku' }[ingredientsState(p.ingredients)]) : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
-    put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([p.name || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
+    put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([N.nm(p.name) || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
       <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
       ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
       <section class="n-card n-ing"><header><h2>Skład</h2><span>${src}</span></header><div class="n-txt">${has ? body : `<p class="n-blank">${cur.snapshot && p.ingOk ? 'Skład pokażemy po połączeniu z internetem' : 'Nie mamy składu'}</p><i></i><i></i><i></i>`}${note ? `<p class="n-strong">${esc(note)}</p>` : ''}</div>
@@ -577,7 +602,7 @@
     const nut = nr('Energia', nm.kcal, 'kcal') + nr('Tłuszcz', nm.fat, 'g', 'fat') + nr('w tym nasycony', nm.sat, 'g', 'saturated-fat') + nr('Węglowodany', nm.carbs, 'g') + nr('w tym cukier', nm.sugars, 'g', 'sugars') + nr('Błonnik', nm.fiber, 'g') + nr('Białko', nm.proteins, 'g') + nr('Sól', nm.salt, 'g', 'salt');
     const adds = ((p.kind === 'cosmetic' ? an.flags : an.additives) || []).map(a => `<details><summary><b>${esc([a.code, a.name].filter(Boolean).join(' '))}</b><span>${esc(a.level == null ? 'bez opisu' : low(LEVELS[a.level].label))}</span></summary><p>${esc(a.note || '')}</p></details>`).join('');
     const off = `${p.source === 'obf' ? OBF : OFF}/product/${encodeURIComponent(p.code)}`;
-    put('f|' + p.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Pełny skład</h1><p>${esc([p.name || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
+    put('f|' + p.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Pełny skład</h1><p>${esc([N.nm(p.name) || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
       <section class="n-card"><h2>Składniki, od największej ilości</h2>${rows ? `<ul class="n-rows">${rows}</ul>` : '<p>Nie mamy składu tego produktu.</p>'}${tr ? `<p class="n-strong">${esc(tr.trim())}</p>` : ''}</section>
       ${scoreCard(cur)}${nut ? `<section class="n-card"><h2>W ${per}</h2><table>${nut}</table></section>` : ''}
       ${adds ? `<section class="n-card"><h2>${p.kind === 'cosmetic' ? 'Składniki z uwagami' : 'Dodatki'}</h2>${adds}</section>` : ''}
@@ -598,21 +623,34 @@
   /* „Więcej”: wszystko, co było na dawnym ekranie produktu. */
   function more(cur) {
     const p = cur.prod, food = p.kind === 'food', on = A.isFav && A.isFav(p.code), row = (attr, t, s) => `<button type="button" ${attr}><span><b>${t}</b>${s ? `<small>${s}</small>` : ''}</span>${ic(GO)}</button>`;
-    put('m|' + p.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Więcej</h1><p>${esc(p.name || 'Produkt')}</p></div></div><div class="n-menu">
+    put('m|' + p.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Więcej</h1><p>${esc(N.nm(p.name) || 'Produkt')}</p></div></div><div class="n-menu">
       ${row('data-n="full"', 'Pełny skład i wartości')}
       ${Shelf.hasCode(A.shelves, p.code) ? '' : row('data-n="add"', 'Dopisz do listy', 'kupisz później')}
       ${food ? row(`data-n="fav" aria-pressed="${!!on}"`, on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych') : ''}
       ${row('data-n="type"', 'Wpisz skład z opakowania', 'zostaje w Twoim telefonie')}
       ${cur.local || p.localIngr ? row('data-act="local-clear"', 'Usuń mój skład', 'wrócą dane z bazy') : ''}
       ${row('data-act="share"', 'Udostępnij')}${row('data-act="report"', 'Zgłoś błąd')}
-      ${row('data-n="old"', 'Porównanie, zamienniki i uzupełnianie', 'jeszcze w starym wyglądzie')}
-      ${row('data-n="look-old"', 'Wróć do starego wyglądu', 'w całej aplikacji')}</div>`);
+      ${food ? row('data-n="cmp"', 'Porównaj z innym') : ''}${food && N.lacks(p, cur.snapshot) ? row('data-n="fill"', 'Uzupełnij dane w bazie', 'dla innych, jeśli chcesz') : ''}
+</div>`);
   }
 
   /* Nie znamy produktu / brak połączenia. */
+  /* ---------- Uzupełnianie bazy ----------
+     Te same formularze i ten sam zapis co w starym wyglądzie, tylko same, bez reszty dawnego ekranu. */
+  const formTop = (h, s) => `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>${h}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div></div>`;
+  const formEl = html => { const el = A.$('scr-product'); el.innerHTML = `<div class="n n-form" data-v="form">${html}</div>`; typo(el); last = ''; document.body.classList.add('n-full'); document.body.classList.remove('n-tabs'); paintBar(); window.scrollTo({ top: 0 }); return el.firstChild; };
+  function fillForm(cur) {
+    const p = cur.prod, m = A.missingParts(p, cur.snapshot), full = m.ingr || m.nut || m.name;
+    formEl(`${formTop('Uzupełnij dane', p.name || 'Produkt bez nazwy')}<div id="completeBox">${full ? '' : `<div class="panel stack" id="frontBox"><b>Zdjęcie przodu</b><p>Pomaga rozpoznać produkt na liście i w wyszukiwarce. Trafi do Open Food Facts dla wszystkich.</p><span class="btn btn-gold filebtn" id="frontBtn">Zrób zdjęcie opakowania<input type="file" accept="image/*" capture="environment" data-front-photo="${esc(p.code)}" aria-label="Zdjęcie przodu opakowania"></span><p class="msg" id="frontMsg" role="status"></p></div>`}</div>`);
+    if (full) A.startComplete();
+  }
+  function addForm(cur) {
+    A.redrawMissing(cur); const f = A.$('addForm'), c = A.$('fixCodeForm'); if (!f) return;
+    const box = formEl(formTop('Dodaj do bazy', 'dla innych, trzy zdjęcia wystarczą')); if (c) box.append(c); box.append(f);
+  }
   N.missing = cur => {
     const code = cur.prod.code, err = A.ERR_TEXT[cur.reason], names = A.activeRows().map(r => r.id === 'me' ? 'Ciebie' : A.nameGen(r.name) || r.name);
-    if (cur.nOld) return false;
+    if (cur.nForm && document.querySelector('#scr-product .n-form')) return true;
     if (err) {
       put('e|' + code + cur.reason, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div></div><h1 class="n-big">${esc(err[0])}</h1><p class="n-lead">${esc(err[1])}</p><div class="n-foot"><button class="n-btn" type="button" data-act="retry" data-code="${esc(code)}">Spróbuj ponownie</button>${foot2(btn('type', 'Wpisz skład', true))}</div>`);
       return true;
@@ -710,30 +748,103 @@
     if (!cur || !cur.prod || !m || m[1] !== cur.prod.code) return;
     const s = e.state && e.state.c === cur.prod.code ? e.state : {};
     grab(); cur.nv = s.nv === 'r' ? 'a' : s.nv || 'a'; cur.narg = s.narg;
-    dir = N.jump ? '' : 'back'; N.jump = false; if (cur.nOld) { cur.nOld = false; last = ''; }
+    dir = N.jump ? '' : 'back'; N.jump = false; if (cur.nForm) { cur.nForm = false; last = ''; }
     if (A.current.screen === 'product') draw();
   });
 
   /* Wywołania z ui-product.js. Zwracają true, gdy ekran narysował nowy wygląd. */
   N.product = cur => {
-    if (cur.nOld || (A.fillAuto && A.fillAuto === cur.prod.code)) { cur.nOld = true; last = ''; document.body.classList.remove('n-full'); paintBar(); return false; }
+    if (A.fillAuto && A.fillAuto === cur.prod.code) { A.fillAuto = null; if (N.lacks(cur.prod, cur.snapshot)) cur.nForm = true; else if (A.fillFrom) A.fillDone(cur.prod.code, []); }
+    if (cur.nForm) { if (!document.querySelector('#scr-product .n-form')) fillForm(cur); return true; } // otwarty formularz nie znika przy odświeżeniu danych w tle
     if (A.cmpAfterScan && A.cmpAfterScan(cur.prod)) return true;
     const s = N.swap && N.swap.to === cur.prod.code ? N.swap : null; cur.swapFrom = s ? { name: s.name, code: s.from } : null;
     if (cur.nBuzz === undefined) cur.nBuzz = !!(N.scanned && N.scanned.code === cur.prod.code && Date.now() - N.scanned.at < 20000);
     if (cur.nBuzz) N.scanned = null;
     cur.nPpl = null; draw(); return true;
   };
+  /* Kierunek przejścia między ekranami: wracamy na poprzedni adres = „wstecz”, inaczej „dalej”. */
+  const trail = [location.hash]; let way = 'fwd';
+  /* „Wróć” na podstronach: do poprzedniego ekranu, a po wejściu z linku – poziom wyżej. */
+  N.up = to => { if (trail.length > 1) history.back(); else { history.replaceState(null, '', to || '#/polki'); trail[0] = location.hash; way = 'back'; A.render(); } };
+  /* Początek od nowa: bez powrotu do ekranu powitalnego. */
+  N.reset = h => { history.replaceState(null, '', h); trail.length = 0; trail.push(location.hash); way = 'fwd'; A.render(); };
+  // Komunikat z poprzedniego ekranu nie zostaje na następnym (chyba że właśnie się pojawił).
+  let toastAt = 0; const toast0 = A.toast; A.toast = (...a) => { toastAt = Date.now(); return toast0(...a); };
+  window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 900) A.$('toast').hidden = true; });
+  window.addEventListener('hashchange', () => { const h = location.hash; if (trail.length > 1 && trail[trail.length - 2] === h) { trail.pop(); way = 'back'; } else { trail.push(h); way = 'fwd'; } });
+  N.TABS = { shelves: 'shelves', home: 'shelves', search: 'search', cats: 'search', list: 'search', compare: 'search', history: 'history', fill: 'history', discoveries: 'history', album: 'history', albumPage: 'history', progress: 'history', family: 'family', profile: 'family' };
+  const ROOT = ['shelves', 'search', 'history', 'family'];
+  const shown = () => document.querySelector('.screen.on .n');
   const oldRender = A.render;
   A.render = () => {
-    const was = document.body.classList.contains('n-full'); oldRender(); const full = A.current.screen === 'product' && !!box().querySelector('.n'); document.body.classList.toggle('n-full', full); if (!full) last = ''; paintBar();
-    if (was && !full && !still()) { const s = [...document.querySelectorAll('main .screen')].find(x => x.offsetParent); if (s) s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: FADE }); } // wyjście na inny ekran: samo rozjaśnienie
+    const n0 = still() ? null : shown(), r = n0 && n0.getBoundingClientRect(), s0 = A.current.screen, v0 = n0 && n0.dataset.v, copy = n0 && r.width ? n0.cloneNode(true) : null, y0 = scrollY;
+    if (sheetOpen()) shutSheet();
+    oldRender();
+    const n1 = shown(), s1 = A.current.screen;
+    document.body.classList.toggle('n-full', !!n1); document.body.classList.toggle('n-old', !n1);
+    if (s1 === 'product' && n1) document.body.classList.remove('n-tabs');
+    if (!n1) { last = ''; document.body.classList.toggle('n-tabs', s1 !== 'start' && s1 !== 'product'); }
+    if (s1 !== 'product') last = '';
+    paintBar(); N.paintNav();
+    if (!copy || !n1 || (s0 === s1 && s1 === 'product') || n1.dataset.v === v0) return;
+    const kind = ROOT.includes(s0) && ROOT.includes(s1) && s0 !== s1 ? 'tab' : way, x = kind === 'tab' ? 0 : kind === 'back' ? -30 : 30;
+    copy.querySelectorAll('[id],[data-n],[data-x],[name]').forEach(e => { ['id', 'data-n', 'data-x', 'name'].forEach(k => e.removeAttribute(k)); }); const f = copy.querySelector('.n-foot'); if (f) f.style.visibility = 'hidden';
+    copy.classList.remove('in', 'sub', 'sel'); copy.style.cssText = `position:absolute;left:${r.left}px;top:${-y0 + (r.top + y0)}px;width:${r.width}px;margin:0`;
+    const w = document.createElement('div'); w.append(copy); ghosts.forEach(g => g.remove()); ghosts = [];
+    ghost(w, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-x}px)` }], 100, FADE);
+    if (n1.classList.contains('n-navy')) return;
+    [...n1.children].forEach(c => { if (c.classList.contains('n-foot')) return; c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: FADE }); if (x) c.animate([{ transform: `translateX(${x}px)` }, { transform: 'none' }], { duration: 350, easing: EASE }); else c.animate([{ transform: 'scale(.97)' }, { transform: 'none' }], { duration: 240, easing: EASE }); });
   };
+
+  /* ---------- Dolne menu: cztery miejsca i „Skanuj” zawsze w prawym dolnym rogu ---------- */
+  const NAVI = [['shelves', '#/polki', 'Zakupy', 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'], ['search', '#/szukaj', 'Szukaj', 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM20 20l-4.600-4.600'], ['history', '#/historia', 'Historia', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 8v4l3 2'], ['family', '#/rodzina', 'Rodzina', 'M9 11a3.500 3.500 0 1 0 0-7a3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.800 3.500 2.600 3.500 5.500']];
+  const nav = document.createElement('nav'); nav.id = 'nNav'; nav.className = 'n-nav'; nav.setAttribute('aria-label', 'Główne menu');
+  nav.innerHTML = `<div class="n-dock"><i class="n-ind" aria-hidden="true"></i>${NAVI.map(([k, h, t, d]) => `<a href="${h}" data-tab="${k}">${ic(d)}<span>${t}</span></a>`).join('')}</div><button class="n-menubtn n-btn sec" type="button" data-n="menu">Menu</button><button class="n-btn n-scan" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button>`;
+  document.body.append(nav);
+  N.paintNav = () => {
+    const on = N.TABS[A.current.screen] || '', ind = nav.querySelector('.n-ind'); let i = -1;
+    [...nav.querySelectorAll('a')].forEach((a, k) => { const is = a.dataset.tab === on; if (is) { i = k; a.setAttribute('aria-current', 'page'); } else a.removeAttribute('aria-current'); });
+    ind.style.opacity = i < 0 ? 0 : 1; if (i >= 0) ind.style.transform = `translateX(${i * 100}%)`;
+  };
+  // Klawiatura na ekranie: menu nie zasłania wyników.
+  const typing1 = e => e && e.matches && e.matches('input:not([type=checkbox]):not([type=file]):not([type=radio]),textarea');
+  document.addEventListener('focusin', e => document.body.classList.toggle('n-kb', typing1(e.target) && matchMedia('(pointer: coarse)').matches));
+  document.addEventListener('focusout', () => setTimeout(() => { if (!typing1(document.activeElement)) document.body.classList.remove('n-kb'); }, 80));
+
+  /* ---------- Panel z dołu ----------
+     Natywne <dialog>: fokus zostaje w środku, Escape zamyka. „Wstecz” telefonu zamyka panel, a nie ekran. */
+  const dlg = document.createElement('dialog'); dlg.id = 'nSheet'; dlg.className = 'n-dlg'; document.body.append(dlg);
+  let onShut = null, inHist = false, afterShut = null;
+  const sheetOpen = () => dlg.open;
+  N.sheetOpen = sheetOpen;
+  N.sheet = (html, o = {}) => {
+    const first = !dlg.open, act = document.activeElement, keep = !first && dlg.contains(act) ? { id: act.id, n: act.dataset.x, d: act.dataset.id } : null;
+    dlg.innerHTML = `<div class="n n-in">${html}</div>`; typo(dlg); dlg.setAttribute('aria-label', o.label || ''); if (o.onShut !== undefined || first) onShut = o.onShut || null;
+    if (first) {
+      dlg.showModal(); document.body.classList.add('sheet-lock'); history.pushState(Object.assign({}, history.state, { sheet: 1 }), '', location.href); inHist = true;
+      if (!still()) dlg.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380, easing: EASE });
+      const f = o.focus && dlg.querySelector(o.focus); if (f) f.focus(); else { const h = dlg.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
+    } else if (keep) { const b = keep.id ? A.$(keep.id) : [...dlg.querySelectorAll('[data-x]')].find(x => x.dataset.x === keep.n && x.dataset.id === keep.d); if (b) b.focus({ preventScroll: true }); }
+    else if (o.focus) { const f = dlg.querySelector(o.focus); if (f) f.focus(); }
+  };
+  function shutSheet() {
+    if (!dlg.open) return; const cb = onShut, next = afterShut; onShut = afterShut = null; inHist = false; document.body.classList.remove('sheet-lock');
+    const end = () => { if (dlg.open) dlg.close(); if (!dlg.open) dlg.innerHTML = ''; };
+    end(); if (cb) cb(); if (next) next();
+  }
+  /* Zamyka panel (z cofnięciem wpisu w historii), potem robi resztę. */
+  N.sheetEnd = then => { if (!dlg.open) { if (then) then(); return; } afterShut = then || null; if (inHist) history.back(); else shutSheet(); };
+  window.addEventListener('popstate', e => { if (dlg.open) { e.stopImmediatePropagation(); shutSheet(); } }, true);
+  dlg.addEventListener('cancel', e => { e.preventDefault(); N.sheetEnd(); });
+  dlg.addEventListener('click', e => { if (e.target === dlg) N.sheetEnd(); });
+  document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-n=menu]'); if (!b) return; N.sheet(`<h2>Menu</h2><div class="n-menu">${NAVI.map(([, h, t, d]) => `<button type="button" data-x="goto" data-id="${h}">${t}${ic(d)}</button>`).join('')}</div>`, { label: 'Menu' }); });
+
   const oldMark = A.markCameraScan;
   A.markCameraScan = code => { N.scanned = { code: String(code).replace(/\D/g, ''), at: Date.now() }; if (oldMark) oldMark(code); };
   const oldOpen = A.openCode;
   A.openCode = (raw, el) => {
     const cur = A.currentProduct(), c = String(raw == null ? '' : raw).replace(/\D/g, ''), same = cur && cur.prod && cur.prod.code === c && A.current.screen === 'product';
-    if (same) { cur.nv = 'a'; cur.nOld = false; cur.taken = false; cur.nBuzz = true; last = ''; if (el) el.textContent = ''; if (cur.missing) A.retryProduct(c); else draw(); return true; }
+    if (same) { cur.nv = 'a'; cur.nForm = false; cur.taken = false; cur.nBuzz = true; last = ''; if (el) el.textContent = ''; if (cur.missing) A.retryProduct(c); else draw(); return true; }
     return oldOpen(raw, el);
   };
 
@@ -758,8 +869,9 @@
     const el = e.target.closest && e.target.closest('[data-n]'); if (!el || el.disabled) return;
     const n = el.dataset.n, id = el.dataset.id, cur = A.currentProduct();
     if (n === 'digits') { A.$('scanner').classList.add('dig'); A.$('scanCode').focus(); return; }
-    if (n === 'scan') { A.openScanner(); return; }
+    if (n === 'scan') { if (A.current.screen === 'compare' && A.cmp.length < 3) A.cmpWaiting = Date.now(); A.openScanner(); return; }
     if (n === 'leave') { N.leave(); return; }
+    if (n === 'look-old') { N.set(false); return; }
     if (n === 'undo') { if (undo) { back(undo.s); const c = undo.code; undo = null; A.$('toast').hidden = true; if (cur && cur.prod && cur.prod.code === c) { cur.taken = false; draw(); } else A.render(); } return; }
     if (!cur || !cur.prod) return;
     if (n === 'back') { history.back(); return; }
@@ -779,8 +891,8 @@
     else if (n === 'count') { A.setShopOn(id, true); A.rerenderProduct(); }
     else if (n === 'add') { if (A.addToShelf(cur.prod, cur.pm)) draw(); }
     else if (n === 'fav') { const on = A.toggleFav(cur.prod, cur.pm); A.toast(on ? 'Dodano do ulubionych.' : 'Usunięto z ulubionych.'); draw(); }
-    else if (n === 'old') { history.pushState({ nv: 'old', c: cur.prod.code }, '', location.href); cur.nOld = true; last = ''; document.body.classList.remove('n-full'); paintBar(); if (cur.missing) A.redrawMissing(cur); else A.rerenderProduct(); window.scrollTo({ top: 0 }); }
-    else if (n === 'look-old') N.set(false);
+    else if (n === 'cmp') N.compareWith(cur.prod);
+    else if (n === 'old' || n === 'fill') { history.pushState({ nv: 'form', c: cur.prod.code }, '', location.href); cur.nForm = true; if (cur.missing) addForm(cur); else fillForm(cur); }
     else if (n === 'alts') { cur.nMore = cur.nWhy = false; cur.nOrd = null; open('z'); }
     else if (n === 'altwhy') { cur.nWhy = !cur.nWhy; draw(); }
     else if (n === 'altsel') { const o = cur.nOrd, i = o.findIndex(x => x.pr.code === id); if (i > 0) flip(() => { [o[0], o[i]] = [o[i], o[0]]; cur.nWhy = false; draw(); }, o[0].pr.code, id); }
@@ -799,7 +911,7 @@
     else if (n === 'type-ok') typeOk();
   });
   // Wyjście z odpowiedzi: poprzedni ekran, a po wejściu prosto z linku – Start.
-  N.leave = () => { if (N.depth > 0) history.back(); else A.go('#/'); };
+  N.leave = () => { if (N.depth > 0) history.back(); else A.go('#/polki'); };
   N.depth = 0; window.addEventListener('hashchange', () => { N.depth++; });
   document.addEventListener('change', e => { if (e.target.id === 'nShot') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); } });
   // Gdy w tekście pojawi się „może zawierać”, pytanie o ślady znika (odpowiedź jest w składzie).

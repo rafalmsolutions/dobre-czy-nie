@@ -65,6 +65,7 @@
     return `<div class="quick-add" role="group" aria-label="Szybko dodaj: ulubione i często kupowane"><div class="chips qrow">${q.map(x => `<button class="chip qadd" type="button" data-act="qadd" data-k="${esc(x.k)}"><span aria-hidden="true">${x.fav ? '♥' : '↻'}</span> ${esc(x.name)}</button>`).join('')}</div></div>`;
   };
   A.rememberBought = rememberBought;
+  A.shelfQuick = () => quickList(active()); A.shelfSug = t => suggestions(t); A.canDictate = () => !!SR; A.toggleFavItem = i => toggleFavItem(i); A.isFavItem = i => isFavItem(i); // 4.0: te same podpowiedzi w nowym wyglądzie
   /* Produkty wcześniej dodawane na półki (z kodem) – trzecie źródło podpowiedzi przy pisaniu. */
   A.rememberAdded = (prod, pct) => {
     if (!prod || !prod.code) return;
@@ -136,7 +137,7 @@
     return `Brak zgody na mikrofon. Włącz: Ustawienia telefonu → Aplikacje → ${br} → Uprawnienia → Mikrofon → Zezwalaj. Jeśli nadal nie działa: przytrzymaj ikonę Lupki → „Ustawienia witryny” → Mikrofon → Zezwalaj.`;
   }
   const setMsg = (m, info) => { ui.msgInfo = !!info; ui.msg = m; const el = A.$('itemMsg'); if (el) { el.textContent = m; el.classList.toggle('msg-info', !!info); } };
-  const micState = () => { const b = A.$('micBtn'); if (b) { b.setAttribute('aria-pressed', listening ? 'true' : 'false'); b.setAttribute('aria-label', listening ? 'Zakończ dyktowanie' : 'Dyktuj listę'); b.classList.toggle('on', listening); } };
+  const micState = () => { const b = A.$('micBtn'); if (b) { b.setAttribute('aria-pressed', listening ? 'true' : 'false'); b.setAttribute('aria-label', listening ? 'Zakończ dyktowanie' : 'Dyktuj listę'); b.classList.toggle('on', listening); } if (A.N && A.N.dictState) A.N.dictState(listening); };
   const shelvesOpen = () => A.current && A.current.screen === 'shelves';
   const label = it => it.name + (it.unit === 'szt' ? (it.qty !== 1 ? ' ×' + String(it.qty).replace('.', ',') : '') : ' ' + Shelf.fmtQty(it));
   function sessMsg(final) {
@@ -147,6 +148,7 @@
   }
   function addChunk(text) {
     const parts = Shelf.splitSpeech(text); let changed = false;
+    if (A.N && A.N.dictHeard) { sess.heard = true; A.N.dictHeard(parts); return; } // 4.0: najpierw pokazujemy, co zrozumieliśmy
     parts.forEach(p => {
       const r = Shelf.addItem(A.shelves, active().id, { name: p.text });
       if (r.error === 'full') sess.full = true;
@@ -173,7 +175,7 @@
   function flushBuf() { const s = sess; if (!s || !s.buf) return; clearTimeout(s.flushT); const b = s.buf; s.buf = ''; addChunk(b); }
   function idle() { clearTimeout(sess.timer); sess.timer = setTimeout(() => stopDict(), A.dictIdleMs); }
   function finish() {
-    const s = sess; if (!s) return;
+    const s = sess; if (!s) return; if (A.N && A.N.dictState) setTimeout(() => A.N.dictState(false, s.fatal || ''), 0);
     clearTimeout(s.timer); listening = false; rec = null;
     if (s.interim) { takeFinal(s.interim); s.interim = ''; }
     flushBuf();
@@ -198,7 +200,7 @@
         else interim += t;
       }
       s.interim = interim.trim();
-      const inp = A.$('addItemInput'); if (inp) inp.value = ((s.buf ? s.buf + ' ' : '') + s.interim).slice(0, 200);
+      const inp = A.$('addItemInput'), said = ((s.buf ? s.buf + ' ' : '') + s.interim).slice(0, 200); if (inp) inp.value = said; if (A.N && A.N.dictLive) A.N.dictLive(said);
       if (s.buf) flushLater();
       idle();
     };
@@ -271,6 +273,7 @@
     }
   }
   function render(focusSel) {
+    if (A.N && A.N.shop) { A.N.shop(); return; } // 4.0: nowy wygląd rysuje Zakupy sam (ui-ns.js)
     sug = []; sugIdx = -1;
     refreshInfo(active());
     const sh = active(), pr = Shelf.progress(sh), groups = Shelf.grouped({ items: sh.items.filter(i => !i.checked) }), bought = sh.items.filter(i => i.checked);

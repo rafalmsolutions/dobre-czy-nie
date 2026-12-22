@@ -520,9 +520,10 @@ function matchProfile(prod, an, profile) {
   if (isFood) {
     // 3.0.35: sam inny alergen w bazie (np. „mleko”) nie znaczy, że znamy skład. Dawniej taki produkt „pasował” przy alergii na orzechy.
     const allergenDataKnown = ingKnown;
-    res.allergic = p.allergens.length > 0 || p.diet.includes('glutenfree');
+    const soft = new Set(p.soft || []), hardAl = p.allergens.filter(k => !soft.has(k));
+    res.allergic = hardAl.length > 0 || p.diet.includes('glutenfree');
     res.tracesKnown = traceTags.size > 0 || tracePos >= 0;
-    const asked = p.allergens.map(k => PROFILE_OPTIONS.allergens.find(x => x.key === k).gen);
+    const asked = hardAl.map(k => PROFILE_OPTIONS.allergens.find(x => x.key === k).gen);
     if (p.diet.includes('glutenfree') && !asked.includes('glutenu')) asked.push('glutenu');
     res.askGen = askNames(asked);
     p.allergens.forEach(k => {
@@ -530,8 +531,8 @@ function matchProfile(prod, an, profile) {
       const inTags = o.tags.some(t => tags.has(t)), inText = hasWord(mainText, o.words) || !!(o.butter && hasButter(mainRaw)) || foreign(mainRaw, k), inCodes = (o.codes || []).some(c => codes.has(c));
       if (inTags || inText || inCodes) fail(o.label, 'zawiera');
       else if (CAT_ALLERGEN[k] && animalCategory(prod, false, CAT_ALLERGEN[k])) fail(o.label, `to ${animalCategory(prod, false, CAT_ALLERGEN[k])} (kategoria w bazie)`);
-      else if (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words) || (o.butter && hasButter(traceRaw)) || foreign(traceRaw, k)) res.traces.push(o.label);
-      else if (!allergenDataKnown) { unknown(o.label); res.unkAllergy = true; }
+      else if (!soft.has(k) && (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words) || (o.butter && hasButter(traceRaw)) || foreign(traceRaw, k))) res.traces.push(o.label);
+      else if (!allergenDataKnown) { unknown(o.label); if (!soft.has(k)) res.unkAllergy = true; }
     });
     const animal = hasWord(mainText, MEAT_WORDS), fishy = foreign(mainRaw, 'fish') || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'fish').words);
     const milky = tags.has('en:milk') || foreign(mainRaw, 'milk') || hasButter(mainRaw) || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
@@ -691,7 +692,7 @@ function matchProfile(prod, an, profile) {
       if (!hasIng) return unknown(c);
       // 3.0.24: w powodzie słowo, które znaleźliśmy w składzie („w składzie: serwatka”), a nie tylko „jest w składzie”.
       if (hasWords(mainText, customMatcher(c))) { const w = customFoundWord(tracePos >= 0 ? ing.slice(0, tracePos) : ing, customMatcher(c)); fail(c.charAt(0).toUpperCase() + c.slice(1), w ? 'w składzie: ' + w : 'jest w składzie'); }
-      else if (traceText.trim() && hasWords(traceText, customMatcher(c))) res.traces.push(c);
+      else if (!soft.has('c:' + fold(c)) && traceText.trim() && hasWords(traceText, customMatcher(c))) res.traces.push(c);
       else if (!ingKnown) unknown(c); // 3.0.35: skład w obcym języku albo urwany
     });
   } else {
@@ -949,6 +950,8 @@ function cleanProfile(p) {
     const allowed = new Set(PROFILE_OPTIONS[g].map(o => o.key));
     out[g] = Array.isArray(p[g]) ? [...new Set(p[g].filter(k => allowed.has(k)))] : [];
   }
+  // 4.0: „Nie chce” zamiast alergii (klucz alergenu albo 'c:'+nazwa własnego składnika). Takich rzeczy szukamy w składzie, ale bez śladów i bez prośby o etykietę.
+  if (Array.isArray(p.soft)) { const ok = new Set(out.allergens.concat(out.custom.map(c => 'c:' + fold(c)))), s = [...new Set(p.soft.filter(k => ok.has(k)))]; if (s.length) out.soft = s; }
   out.noScores = p.noScores === true;
   return out;
 }

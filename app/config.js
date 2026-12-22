@@ -26,5 +26,5 @@ const CONFIG = {
   // newLook: nowy wygląd (3.0.36) dla wszystkich. false = widzą go tylko osoby, które otworzyły link /app/?wyglad=nowy
   // (powrót: /app/?wyglad=stary albo „Więcej” → „Wróć do starego wyglądu” na ekranie odpowiedzi).
   newLook: false,
-  appVersion: '3.0.42'
+  appVersion: '4.0.0'
 };

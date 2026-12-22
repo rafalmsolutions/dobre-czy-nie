@@ -222,6 +222,7 @@
     } catch (e) { throw e && e.kind ? e : A.fetchError(navigator.onLine === false ? 'offline' : 'network'); }
     finally { clearTimeout(t); }
   }
+  A.srch = { localHits: q => localHits(q), remote: q => remote(q), catHits: q => catHits(q), recent: () => recent(), addRecent: q => addRecent(q), asCode: q => asCode(q), key: q => fq(q) }; // 4.0: ta sama wyszukiwarka w nowym wyglądzie
   const rank = list => list.map(p => { const pr = A.withDetail ? A.withDetail(p) : p, an = analyze(pr); return { pr, an, m: A.groupMatch(pr, an) }; })
     .sort((a, b) => ((a.m.status === 'fail') - (b.m.status === 'fail')) || ((a.m.pct == null) - (b.m.pct == null)) || ((b.m.pct ?? 0) - (a.m.pct ?? 0)));
   function rowHtml(x) {

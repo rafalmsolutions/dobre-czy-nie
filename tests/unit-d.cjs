@@ -287,6 +287,15 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
   ok(D.rankForUser(L, N).map(x => x.pr.code).join() === '5900000000102', 'polecane: nie proponujemy produktu bez składu przy alergii');
   ok(['mleko pasteryzowane, żywe kultury bakterii', '100% sok jabłkowy', 'cukier', 'woda, sól', 'kawa ziarnista', 'mleko', 'olej rzepakowy'].every(D.ingredientsReadable), 'polski skład rozpoznany');
   ok(!['sugar, milk', 'Zucker', 'cukor, mlieko, čokoláda', 'zucchero, nocciole', 'cukrus, miltai', '', '  ', '12'].some(D.ingredientsReadable), 'obcy skład rozpoznany jako obcy'); }
+{ // 4.0: „Nie chce” zamiast alergii: szukamy w składzie, bez śladów i bez prośby o etykietę. Alergia zostaje domyślna.
+  const B = { code: '5900000000301', product_name_pl: 'Bułka', nutriscore_grade: 'b', nova_group: 1, additives_tags: [], nutriments: { sugars_100g: 2, salt_100g: 0.2, 'saturated-fat_100g': 0.5 } }, P = o => D.normalizeProduct(Object.assign({}, B, o), 'off');
+  const m = (o, p) => { const x = P(o); return D.matchProfile(x, D.analyze(x), D.cleanProfile(p)); }, soft = { allergens: ['nuts'], soft: ['nuts'] }, hard = { allergens: ['nuts'] }, TR = { ingredients_text_pl: 'mąka pszenna, woda. Może zawierać orzechy.' };
+  ok(m(TR, hard).status === 'traces' && m(TR, soft).status === 'ok' && !m(TR, soft).ask, 'nie chce: ślady nie liczą się, alergia: liczą');
+  ok(m({ ingredients_text_pl: 'mąka, orzechy laskowe' }, soft).status === 'fail', 'nie chce: składnik w składzie dalej wykrywany');
+  ok(m({ ingredients_text_pl: 'mąka, woda, kolendra' }, { custom: ['kolendra'], soft: ['c:kolendra'] }).status === 'fail' && m({ ingredients_text_pl: 'mąka, woda. Może zawierać seler.' }, { custom: ['seler'], soft: ['c:seler'] }).status === 'ok' && m({ ingredients_text_pl: 'mąka, woda. Może zawierać seler.' }, { custom: ['seler'] }).status === 'traces', 'nie chce: własny składnik');
+  const two = m({ ingredients_text_pl: 'mąka, woda' }, { allergens: ['nuts', 'milk'], soft: ['milk'] }); ok(two.ask && two.askGen === 'orzechów', 'nie chce obok alergii: o etykietę prosimy tylko dla alergii');
+  ok(m({ ingredients_text_pl: '' }, soft).status === 'unknown' && !m({ ingredients_text_pl: '' }, soft).unkAllergy, 'nie chce: brak składu to nadal „nie wiemy”');
+  ok(!D.cleanProfile({ allergens: ['nuts'], soft: ['milk', 'c:x'] }).soft && D.cleanProfile({ allergens: ['nuts'], soft: ['nuts', 'nuts'] }).soft.join() === 'nuts' && !('soft' in D.cleanProfile(hard)), 'nie chce: tylko dla wybranych rzeczy, bez śmieci'); }
 { // starszy iPhone (iOS poniżej 16.4) nie zna (?<=…) i (?<!…): jeden taki zapis zatrzymuje cały plik
   const dir = path.join(__dirname, '..', 'app'), bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /\(\?<[=!]/.test(fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\/ .*$/gm, '')));
   ok(!bad.length, 'bez zapisów, których nie zna starszy iPhone: ' + bad.join()); }

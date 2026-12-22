@@ -16,6 +16,18 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowy wygląd całej aplikacji (23.12.2026, wersja 4.0.0)
+
+Nadal za linkiem `?wyglad=nowy` (`CONFIG.newLook: false`). Bez niego nic się nie zmienia.
+
+- **Cztery miejsca i „Skanuj”:** Zakupy, Szukaj, Historia, Rodzina. „Skanuj” zawsze w prawym dolnym rogu (wzór Material 3: pasek i główna akcja). Nie ma osobnego Startu, aplikacja otwiera listę zakupów. Miętowy kolor znaczy tylko „pasuje” i „Skanuj”.
+- **Zakupy** (`app/ui-ns.js`): jedna lista na dom i sklep. Wiersz mówi, dla kogo produkt nie jest i dlaczego; cały czerwony tylko przy alergii. Dopisywanie jedną ręką: częste zakupy, kilka rzeczy po przecinku, dyktowanie z podglądem przed dopisaniem. „Dla kogo dziś?” – pominięcie alergika wymaga potwierdzenia, po zakupach znowu liczymy wszystkich. Koniec zakupów układa obrazek z działów tego, co było w koszyku (`d-obrazki`, tylko w telefonie, bez serii i utraty).
+- **Szukaj** (`app/ui-nq.js`): wyniki od najlepszego dla rodziny, w dziale jeden „Nasz wybór” na górze, na listę bez wchodzenia w produkt. Porównanie zaczyna się od odpowiedzi („Lepszy: …”), niżej powód przy każdej osobie obok siebie.
+- **Rodzina i Historia** (`app/ui-nr.js`): osoba na jednym ekranie; „Co jest ważne” od razu pokazuje, jak zmieni się odpowiedź; ustawienia, sklepy, „Jak Lupka ocenia”; historia z dzisiejszą oceną, ulubione, „Pasują nam”, obrazki, „Pomóż bazie” i „Moje odkrycia”. Pierwsze uruchomienie: jeden ekran, bez ankiety.
+- **„Alergia” albo „Nie chce”:** nowe pole profilu `soft` (klucze alergenów albo `c:nazwa`). „Nie chce” mówi tylko, gdy coś jest w składzie: bez śladów i bez prośby o etykietę. Domyślnie wszystko zostaje alergią, także dawne własne składniki. Stary wygląd tego pola nie kasuje.
+- Formularze uzupełniania bazy, zgłoszenia i zgody mają kolory nowego wyglądu (ten sam kod i zapis co dawniej). Karty i punkty liczą się dalej w tle i czekają w starym wyglądzie (Rodzina, Ustawienia, „Wróć do starego wyglądu”).
+- Panele to natywne `<dialog>`; „Wstecz” zamyka panel. Style: `app/n2.css`. Testy: `tests/e2e-d-nowy2.mjs`, dane w `tests/lib-n.mjs`.
+
 ## Zamienniki szukane szerzej (22.12.2026, wersja 3.0.42)
 
 Sprawdzone na żywej stronie: przy „Musli z owocami i orzechami” (5907437367933) Lupka nie podawała zamiennika, choć na liście „Musli” dla tej samej rodziny było „Musli owocowe” (5907437369593). Szukała tylko w najwęższej kategorii, w której było co najmniej 8 produktów, nawet gdy żaden nie pasował.

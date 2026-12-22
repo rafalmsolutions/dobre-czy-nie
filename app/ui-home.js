@@ -395,6 +395,13 @@
       return { code: pr.code, best: an.score == null ? -2 : best };
     }).sort((a, b) => b.best - a.best || (a.code < b.code ? -1 : 1)).slice(0, CAND).map(x => x.code);
   }
+  /* 4.0: te same dane listy bez rysowania (nowy wygląd rysuje ją sam). */
+  A.listData = async cat => {
+    const have = LISTS[cat], sig = JSON.stringify([A.profile, A.family]);
+    if (have && have.complete && have.sig === sig && Date.now() - have.at < 6 * 3600e3) return have;
+    const list = catListFilter(cat, await A.fetchCategory(cat, () => { })), complete = await loadDetails(candidates(list));
+    return (LISTS[cat] = { list, at: Date.now(), complete, sig });
+  };
   async function renderList(cat, storeKey) {
     const cName = (SHOP_CATEGORIES.find(c => c.key === cat) || {}).label || 'Produkty';
     const el = A.$('scr-list');

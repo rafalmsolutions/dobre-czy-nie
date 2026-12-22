@@ -1,0 +1,146 @@
+/* Lupka – nowy wygląd (4.0): Szukaj, najlepsze w dziale i porównanie. Działa tylko z włączonym nowym wyglądem.
+   Kolejność wszędzie ta sama: najpierw to, co wszyscy mogą zjeść, potem wyższa ocena składu. Stan i słowa z N.brief (jak odpowiedź po skanie). */
+'use strict';
+(() => {
+  const A = App, N = A.N; if (!N.on) return;
+  const esc = A.esc, { and, low, cap, uniq, sym, shape, ic, btn, rbtn, pic, foot2, BACK, X, GO, PLUS, CHECK, still, noRules } = N.h, act = N.act;
+  const LENS = 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM20 20l-4.600-4.600';
+
+  /* ---------- Ocena i kolejność ---------- */
+  const TIER = { ask: 0, yes: 0, mid: 0, plain: 0, na: 0, soft: 1, warn: 1, unk: 2, trace: 3, no: 4 };
+  N.rate = list => list.map(p => { const pr = A.withDetail ? A.withDetail(p) : p, an = analyze(pr); return { pr, an, b: N.brief(pr, an) }; });
+  const order = (a, b) => TIER[a.b.k] - TIER[b.b.k] || (b.an.score ?? -1) - (a.an.score ?? -1);
+  const fine = x => TIER[x.b.k] === 0;
+  const allergic = () => uniq(A.activeRows().flatMap(r => N.h.allergyItems(cleanProfile(r.p)).map(o => o.own ? '„' + o.gen + '”' : o.gen)));
+  const UP = `<button class="n-round" type="button" data-x="up" data-id="#/szukaj" aria-label="Wróć">${ic(BACK)}</button>`;
+  let pool = []; // produkty z ostatnio pokazanych list, do „na listę”
+  const onList = c => Shelf.hasCode(A.shelves, c);
+  /* Pod nazwą: powód, gdy jest o czym mówić; inaczej marka (po niej poznajesz produkt na półce). */
+  const row = (x, o = {}) => { const p = x.pr, on = onList(p.code), say = !fine(x);
+    return N.row({ id: p.code, key: 'p' + p.code, x: 'see', prod: p, name: p.name || 'Produkt bez nazwy', b: x.b, sub: say ? x.b.t : [p.brand && fold(p.name || '').includes(fold(p.brand)) ? '' : p.brand, p.quantity].filter(Boolean).join(', '), label: `${p.name}. ${x.b.t}`,
+      right: o.right != null ? o.right : N.rowBtn('tolist', p.code, on ? CHECK : PLUS, on ? 'Już na liście' : 'Na listę: ' + p.name, on ? 'on' : '') }); };
+  act.see = code => A.go('#/p/' + code);
+  let last = null;
+  act.tolist = (code, el) => {
+    const x = pool.find(y => y.pr.code === code); if (!x || onList(code)) { A.toast('To już jest na liście.', '<a href="#/polki">Zobacz</a>'); return; }
+    last = JSON.stringify(A.shelves); const r = Shelf.addItem(A.shelves, A.shelves.active, { name: x.pr.name, code, categories: x.pr.categories, qty: 1, unit: 'szt' }); if (r.error) { A.toast('Ta lista jest pełna.'); return; }
+    A.shelves = r.state; A.saveShelves(); A.rememberAdded(x.pr, null); A.track('n-na-liste');
+    document.querySelectorAll(`[data-x=tolist][data-id="${code}"]`).forEach(b => { b.classList.add('on'); b.innerHTML = b.classList.contains('nr-act') ? ic(CHECK) : 'Na liście'; b.setAttribute('aria-label', 'Już na liście'); });
+    A.toast('Na liście: ' + x.pr.name, '<button class="toast-btn" type="button" data-x="untolist">Cofnij</button>', 5000);
+  };
+  act.untolist = () => { if (!last) return; A.shelves = Shelf.load(JSON.parse(last)); last = null; A.saveShelves(); A.$('toast').hidden = true; A.render(); };
+  const wait = n => `<ul class="n-list" aria-hidden="true">${Array.from({ length: n }, () => '<li class="nr n-sk"><span class="nr-pic"></span><i></i></li>').join('')}</ul>`;
+
+  /* ---------- Szukaj ---------- */
+  const TILE = { dairy: 'mleko', breakfast: 'pieczywo', meat: 'wedliny', pantry: 'makaron', ready: 'zupy', fresh: 'warzywa', snacks: 'ciastka', drinks: 'soki' };
+  let q = '', tok = 0, tmr = null, res = null;
+  const find = () => `<form class="n-find" id="nFindF" role="search" novalidate>${ic(LENS)}<input id="nFind" type="search" maxlength="60" autocomplete="off" enterkeyhint="search" value="${esc(q)}" placeholder="Nazwa produktu" aria-label="Szukaj produktu po nazwie, marce albo kodzie">${q ? `<button class="n-round" type="button" data-x="fclear" aria-label="Wyczyść">${ic(X)}</button>` : ''}</form>`;
+  function drawFind() {
+    if (A.current.screen !== 'search') return;
+    const rec = A.srch.recent(); let body = '';
+    if (!q.trim()) body = `${rec.length ? `<div class="n-quick" role="group" aria-label="Ostatnio szukane">${rec.map(x => `<button type="button" data-x="again" data-id="${esc(x)}">${esc(x)}</button>`).join('')}</div>` : ''}
+      <h2 class="n-h2">Najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'}</h2><div class="n-grid">${SHOP_GROUPS.map(g => `<button type="button" data-x="goto" data-id="#/lista/${SHOP_CATEGORIES.find(c => c.group === g.key).key}"><img src="img/n/${TILE[g.key]}.webp" alt=""><b>${esc(g.label)}</b></button>`).join('')}<button type="button" data-x="goto" data-id="#/porownaj"><span class="n-vs" aria-hidden="true"><img src="img/n/dzemy.webp" alt=""><img src="img/n/slodycze.webp" alt=""></span><b>Porównaj dwa produkty</b></button></div>`;
+    else if (res && res.code) body = res.bad ? `<p class="n-lead" role="status">${esc(res.bad)}</p>` : `<ul class="n-list"><li class="nr"><button class="nr-main" type="button" data-x="see" data-id="${esc(res.code)}"><span class="nr-pic"><svg><use href="#i-scan"/></svg></span><span class="nr-t"><b>Kod ${esc(res.code)}</b><small>sprawdź produkt</small></span></button></li></ul>`;
+    else if (res) {
+      const l = res.list, cats = A.srch.catHits(q);
+      pool = l.concat(pool).slice(0, 200);
+      body = (cats.length ? `<div class="n-quick">${cats.map(c => `<button type="button" data-x="goto" data-id="#/lista/${esc(c.key)}">Dział: ${esc(c.label)}</button>`).join('')}</div>` : '')
+        + (l.length ? `<p class="n-note" role="status">${res.state === 'local' ? 'Z Twojego telefonu. Szukam dalej…' : `${l.length > 20 ? '20 najlepszych' : l.length + ' ' + plural(l.length, 'produkt', 'produkty', 'produktów')}, najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'} na górze`}</p><ul class="n-list">${l.slice(0, 20).map(x => row(x)).join('')}</ul>`
+          : res.state === 'done' ? `<section class="n-none2"><h2>Nie znamy „${esc(q)}”</h2><p>Może w bazie nazywa się inaczej. Z kodem szukamy dokładnie.</p>${btn('scan', 'Zeskanuj kod')}${btn('', 'Dopisz do listy bez sprawdzania', true, ' data-x="addword"')}</section>`
+          : res.state === 'error' ? `<section class="n-none2"><h2>Brak połączenia</h2><p>Nie udało się przeszukać bazy. Sprawdź internet.</p>${btn('', 'Spróbuj ponownie', false, ' data-x="fagain"')}</section>` : wait(5));
+    } else body = wait(5);
+    N.screen('scr-search', 'find' + (q.trim() ? '|q' : ''), `<h1>Szukaj</h1>${find()}${body}`);
+  }
+  async function run() {
+    const my = ++tok, w = q.trim(), code = A.srch.asCode(w); if (!w) { res = null; drawFind(); return; }
+    if (code) { res = { code, bad: A.codeProblem(code) }; drawFind(); return; }
+    if (A.srch.key(w).length < 2) { res = { list: [], state: 'wait' }; drawFind(); return; }
+    const mine = N.rate(A.srch.localHits(w)).sort(order); res = { list: mine, state: mine.length ? 'local' : 'wait' }; drawFind();
+    try {
+      const l = await A.srch.remote(w); if (my !== tok) return; if (l.length) await A.loadDetails(l.slice(0, 40).map(p => p.code)).catch(() => false); if (my !== tok) return;
+      const seen = new Set(l.map(p => p.code)); res = { list: N.rate(A.searchRelevant(l.concat(A.srch.localHits(w).filter(p => !seen.has(p.code))), w)).sort(order), state: 'done' }; if (res.list.length) A.srch.addRecent(w); A.track('szukaj');
+    } catch (e) { if (my !== tok) return; res = { list: mine, state: mine.length ? 'done' : 'error' }; }
+    drawFind();
+  }
+  const setQ = v => { q = v; history.replaceState(history.state, '', v.trim() ? '#/szukaj/' + encodeURIComponent(v.trim()) : '#/szukaj'); A.current.arg = v.trim() || null; };
+  document.addEventListener('input', e => { if (e.target.id !== 'nFind') return; const was = !!q; setQ(e.target.value); clearTimeout(tmr); if (!q.trim()) { tok++; res = null; drawFind(); } else { if (!was) { res = null; drawFind(); } tmr = setTimeout(run, 320); } const f = A.$('nFind'); if (f && document.activeElement !== f) f.focus(); });
+  document.addEventListener('submit', e => { if (e.target.id !== 'nFindF') return; e.preventDefault(); clearTimeout(tmr); A.$('nFind').blur(); const c = A.srch.asCode(q); if (c && !A.codeProblem(c)) { A.go('#/p/' + c); return; } run(); });
+  act.fclear = () => { setQ(''); tok++; res = null; drawFind(); const f = A.$('nFind'); if (f) f.focus(); };
+  act.again = v => { setQ(v); run(); }; act.fagain = () => { res = null; run(); };
+  act.addword = () => { const r = Shelf.addItem(A.shelves, A.shelves.active, { name: q }); if (!r.error) { A.shelves = r.state; A.saveShelves(); } A.toast(r.error === 'duplicate' ? 'To już jest na liście.' : `Na liście: ${q}`, '<a href="#/polki">Zobacz</a>'); };
+  A.route('search', arg => { const v = typeof arg === 'string' ? arg : ''; if (v !== q.trim() || (v && !res)) { q = v; res = null; if (v) { drawFind(); run(); } else drawFind(); } else { if (res && res.list) res.list = N.rate(res.list.map(x => x.pr)).sort(order); drawFind(); } });
+
+  /* ---------- Najlepsze w dziale ---------- */
+  let ltok = 0, more = false, only = null;
+  A.route('list', cat => {
+    const c = SHOP_CATEGORIES.find(x => x.key === cat); if (!c) { A.go('#/szukaj'); return; }
+    more = false; const my = ++ltok, st = A.myStores(); if (only && !st.includes(only)) only = null;
+    drawList(c, null); A.track('kategoria-' + cat.replace(/^en:/, ''));
+    A.listData(cat).then(d => { if (my === ltok && A.current.screen === 'list') drawList(c, d); }).catch(e => { if (my === ltok && A.current.screen === 'list') drawList(c, { error: (e && e.kind) || 'network' }); });
+  });
+  let shown = null;
+  function drawList(c, d) {
+    shown = { c, d }; const g = SHOP_GROUPS.find(x => x.key === c.group), sibs = SHOP_CATEGORIES.filter(x => x.group === c.group), al = allergic(), st = A.myStores();
+    let body;
+    if (!d) body = wait(6);
+    else if (d.error) body = `<section class="n-none2"><h2>${esc(A.ERR_TEXT[d.error][0])}</h2><p>${esc(A.ERR_TEXT[d.error][1])}</p>${btn('', 'Spróbuj ponownie', false, ' data-x="lagain"')}</section>`;
+    else {
+      const all = N.rate(d.list.filter(p => p.name)).filter(x => x.an.score != null && x.an.parts.length >= 2), inSt = only ? all.filter(x => A.storeOf(x.pr, only)) : all;
+      const good = inSt.filter(fine).sort(order), names = new Set(), uniqd = good.filter(x => { const k = fold(x.pr.name + '|' + (x.pr.brand || '')); return !names.has(k) && names.add(k); });
+      const l = uniqd.length ? uniqd : inSt.filter(x => x.b.k !== 'no').sort(order).slice(0, 5); pool = l.concat(pool).slice(0, 200);
+      const top = uniqd[0], rest = uniqd.length ? l.slice(1) : l, lim = more ? 40 : 7;
+      body = `${top ? bigRow(top) : `<section class="n-none2"><h2>${only ? 'W tym sklepie nic nie znaleźliśmy' : 'Nic nie znaleźliśmy'}</h2><p>${inSt.length ? `Sprawdziliśmy ${inSt.length} ${plural(inSt.length, 'produkt', 'produkty', 'produktów')}. ${l.length ? 'Niżej są najbliższe, z powodem.' : 'Żaden nie pasuje.'}` : only ? 'Baza rzadko wie, w którym sklepie jest produkt. Wybierz „Każdy sklep”.' : 'W tym dziale baza nie ma jeszcze produktów ze składem.'}</p></section>`}
+        ${al.length && top ? `<p class="n-note">W ich składzie nie widać: ${esc(N.h.few(al, 4))}. Przed zakupem sprawdź etykietę.</p>` : ''}
+        ${rest.length ? `<ul class="n-list">${rest.slice(0, lim).map(x => row(x)).join('')}</ul>` : ''}${rest.length > lim ? `<button class="n-link n-morealt" type="button" data-x="lmore">Pokaż jeszcze ${Math.min(33, rest.length - lim)}</button>` : ''}
+        ${top && inSt.length < d.list.length ? `<p class="n-note">Sprawdziliśmy ${inSt.length} z ${d.list.length} produktów w bazie. O reszcie za mało wiemy.</p>` : ''}`;
+    }
+    N.screen('scr-list', 'list|' + c.key, `<div class="n-top">${UP}<div><h1>${esc(c.label)}</h1><p>najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'}</p></div></div>
+      <div class="n-quick n-tabs1" role="group" aria-label="${esc(g.label)}">${sibs.map(x => `<button type="button" data-x="lcat" data-id="${x.key}" aria-pressed="${x.key === c.key}">${esc(x.label)}</button>`).join('')}</div>
+      ${st.length ? `<div class="n-quick" role="group" aria-label="Sklep"><button type="button" data-x="lstore" data-id="" aria-pressed="${!only}">Każdy sklep</button>${st.map(k => `<button type="button" data-x="lstore" data-id="${esc(k)}" aria-pressed="${only === k}">${esc(A.storeLabel(k))}</button>`).join('')}</div>` : ''}${body}`);
+    const on = document.querySelector('.n-tabs1 [aria-pressed=true]'); if (on) { const b = on.getBoundingClientRect(), w = on.parentElement; w.scrollLeft += b.left - (innerWidth - b.width) / 2; }
+  }
+  /* Pierwszy na liście = nasz wybór: większy, z oceną i przyciskiem. */
+  function bigRow(x) { const p = x.pr, on = onList(p.code), s = x.b.k === 'plain' ? '' : sym(x.b.k, x.b.seen);
+    return `<section class="n-card n-best nr-${x.b.k}${x.b.seen ? ' seen' : ''}"><button class="n-bestm" type="button" data-x="see" data-id="${esc(p.code)}"><span class="n-bpic">${pic(p)}${s}</span><span><small>${A.family.length ? 'Nasz' : 'Twój'} wybór</small><b>${esc(N.nm(p.name))}</b><span>${esc([p.brand, p.quantity].filter(Boolean).join(', '))}</span>${A.profile.noScores ? '' : `<span>ocena składu <b class="n-sc">${x.an.score}</b> na 100</span>`}</span></button>
+      <button class="n-btn${on ? ' on' : ''}" type="button" data-x="tolist" data-id="${esc(p.code)}">${on ? 'Na liście' : 'Na listę'}</button></section>`; }
+  act.lcat = k => { history.replaceState(history.state, '', '#/lista/' + k); A.render(); };
+  act.lstore = k => { only = k || null; more = false; if (shown) drawList(shown.c, shown.d); };
+  act.lmore = () => { more = true; drawList(shown.c, shown.d); }; act.lagain = () => A.render();
+
+  /* ---------- Porównanie ----------
+     Najpierw odpowiedź („Lepszy: …”), potem dlaczego: każda osoba (albo każdy powód) w jednym wierszu, obok siebie. */
+  const short = n => { const w = N.nm(n || 'Produkt').split(/\s+/); let s = w[0]; for (let i = 1; i < w.length && (s + ' ' + w[i]).length <= 20; i++) s += ' ' + w[i]; return s.replace(/\s+(z|i|w|na|do|o|bez)$/i, ''); };
+  const cell = r => r ? `<span class="nc nr-${r.k}">${r.k === 'plain' ? '' : sym(r.k)}<span>${esc(r.why)}</span></span>` : '<span class="nc nr-plain"><span>nie dotyczy</span></span>';
+  function drawCmp() {
+    const l = A.cmp.map(x => { const an = analyze(x.p); return { pr: x.p, an, b: N.brief(x.p, an) }; }), n = l.length;
+    const top = (h, s) => `<div class="n-top">${UP}<div><h1>${esc(h)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div></div>`;
+    const card = (x, best) => `<div class="n-cmpc nr-${x.b.k}${best ? ' best' : ''}"><button type="button" data-x="see" data-id="${esc(x.pr.code)}">${pic(x.pr)}<b>${esc(short(x.pr.name))}</b></button><button class="n-round" type="button" data-x="cmpdel" data-id="${esc(x.pr.code)}" aria-label="Usuń z porównania: ${esc(x.pr.name)}">${ic(X)}</button></div>`;
+    const addc = `<button class="n-cmpadd" type="button" data-x="cmpscan"><svg aria-hidden="true"><use href="#i-scan"/></svg><b>${n ? 'Zeskanuj drugi' : 'Zeskanuj pierwszy'}</b></button>`;
+    if (n < 2) {
+      const cache = A.store.get('cache', {}) || {}, key = n ? A.prodCatKey(l[0].pr) : '', h = (A.store.get('history', []) || []).map(x => cache[x.code] && cache[x.code].p).filter(p => p && p.kind !== 'cosmetic' && !A.inCmp(p.code));
+      const near = h.filter(p => key && A.prodCatKey(p) === key), pick = N.rate((near.length ? near : h).slice(0, 5)).sort(order); pool = pick.concat(pool);
+      N.screen('scr-compare', 'cmp', `${top('Porównaj', n ? 'z czym?' : 'dwa albo trzy produkty')}<div class="n-cmps">${n ? card(l[0]) : ''}${addc}</div>${pick.length ? `<h2 class="n-h2">${near.length ? 'Podobne z ostatnich' : 'Z ostatnio sprawdzonych'}</h2><ul class="n-list">${pick.map(x => row(x, { right: N.rowBtn('cmpadd', x.pr.code, PLUS, 'Porównaj: ' + x.pr.name) })).join('')}</ul>` : ''}<div class="n-foot">${foot2('')}</div>`, { nav: false, cls: 'n-plain' }); return;
+    }
+    const s = l.map((x, i) => ({ x, i })).sort((a, b) => order(a.x, b.x)), a = s[0].x, z = s[1].x, dt = TIER[z.b.k] - TIER[a.b.k], ds = (a.an.score ?? 0) - (z.an.score ?? 0), none = a.b.k === 'no', close = !none && dt === 0 && ds < 10, best = none || close ? null : a;
+    const every = A.family.length && A.activeRows().length > 1;
+    const h = none ? 'Żaden nie pasuje' : close ? 'Podobne' : 'Lepszy: ' + short(a.pr.name), why = none ? cap(a.b.t) : close ? 'Wybierz, co bardziej lubicie.' : dt > 0 ? (a.b.k === 'ask' ? 'Nie widać przeszkód. Sprawdź etykietę.' : every ? 'dla wszystkich' : 'dla Ciebie') : `lepszy skład: ${a.an.score} i ${z.an.score} na 100`;
+    const ppl = l.map(x => N.people({ prod: x.pr, an: x.an })), solo = A.activeRows().length === 1 || noRules(l[0].pr);
+    let rows; if (solo) { const ts = uniq(ppl.flatMap(p => p[0] ? p[0].rs.map(r => r.t) : [])); rows = ts.map(t => ({ t, c: ppl.map(p => { const r = p[0] && p[0].rs.find(y => y.t === t); return r && { k: r.k, why: r.solo || r.why }; }) })); } else rows = A.activeRows().map(r => ({ t: r.id === 'me' ? A.userName() || 'Ty' : r.name, c: ppl.map(p => p.find(y => y.id === r.id)) }));
+    // Wiersz, w którym wszędzie jest to samo „pasuje”, nie pomaga wybrać: pomijamy go.
+    rows = rows.filter(r => r.c.some(Boolean) && !(r.c.every(c => c && c.k === 'yes') && uniq(r.c.map(c => c.why)).length === 1)).sort((p, q) => (new Set(q.c.map(c => c && c.k)).size > 1) - (new Set(p.c.map(c => c && c.k)).size > 1)).slice(0, 7);
+    const NM = [['sugars', 'Cukier'], ['sat', 'Tłuszcz nasycony'], ['salt', 'Sól']], per = l.some(x => x.pr.drink) ? '100 ml' : '100 g', f = v => String(Math.round(v * 10) / 10).replace('.', ',') + '\u00a0g';
+    const bars = A.profile.noScores || solo ? [] : NM.map(([k, t]) => ({ t, v: l.map(x => (x.pr.nutriments || {})[k]) })).filter(r => r.v.every(v => v != null) && Math.max(...r.v) > 0.3 && Math.max(...r.v) >= Math.min(...r.v) * 1.33);
+    const pickd = best || a;
+    N.screen('scr-compare', 'cmp', `${top(h, why)}<div class="n-cmps c${n}">${l.map(x => card(x, x === best)).join('')}</div>
+      <div class="n-cmpt c${n}">${rows.map(r => `<h2>${esc(r.t)}</h2><div>${r.c.map(cell).join('')}</div>`).join('')}</div>
+      ${bars.length ? `<section class="n-card n-bars"><h2>W ${per}</h2>${bars.map(r => `<h3>${esc(r.t)}</h3>${r.v.map((v, i) => `<p><span>${esc(short(l[i].pr.name))}</span><i><u style="width:${Math.max(3, Math.round(v / Math.max(...r.v) * 100))}%"></u></i><b>${f(v)}</b></p>`).join('')}`).join('')}</section>` : ''}
+      ${n < 3 ? btn('', 'Dodaj trzeci', true, ' data-x="cmpscan"') : ''}
+      <div class="n-foot">${foot2(none ? '' : `<button class="n-btn" type="button" data-x="cmptake" data-id="${esc(pickd.pr.code)}"${onList(pickd.pr.code) ? ' disabled' : ''}>${onList(pickd.pr.code) ? 'Na liście' : close ? 'Pierwszy na listę' : 'Lepszy na listę'}</button>`)}</div>`, { nav: false, cls: 'n-plain' });
+    pool = l.concat(pool);
+  }
+  A.route('compare', drawCmp); A.cmpRender = () => { if (A.current.screen === 'compare') drawCmp(); };
+  act.cmpdel = c => { A.cmpRemove(c); drawCmp(); }; act.cmpscan = () => { A.cmpWaiting = Date.now(); A.openScanner(); };
+  act.cmpadd = c => { const x = pool.find(y => y.pr.code === c); if (x) { A.cmpAdd(x.pr); window.scrollTo({ top: 0 }); drawCmp(); } };
+  act.cmptake = c => { act.tolist(c); drawCmp(); };
+  N.compareWith = p => { A.cmpClear(); A.cmpAdd(p); A.go('#/porownaj'); };
+})();

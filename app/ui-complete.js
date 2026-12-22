@@ -347,6 +347,13 @@
     if (!f[key].includes(code)) f[key] = f[key].concat(code).slice(-500);
     A.store.set('d-fill', f); A.fillFrom = null;
   };
+  /* 4.0: lista „Pomóż bazie” dla nowego wyglądu (te same dane i ten sam zapis). */
+  A.fill = {
+    list: () => fillList(), check: d => verifyFill(d),
+    todo: d => { const f = fillState(), ok = new Set(A.store.get('d-fill-ok', []) || []); return (d.items || []).filter(x => !f.done.includes(x.c) && !ok.has(x.c)).sort((a, b) => f.skip.includes(a.c) - f.skip.includes(b.c)); },
+    names: d => { const f = fillState(); return (Array.isArray(d.names) ? d.names : []).filter(x => !f.done.includes(x.c) && !f.skip.includes(x.c)); },
+    saveName: (code, name) => post('/edit', { code, product_name: name }), done: () => fillState().done.length
+  };
   A.fillCount = async () => { const d = await fillList(); if (!d || !Array.isArray(d.items)) return 0; const f = fillState(); return d.items.filter(x => !f.done.includes(x.c)).length; };
   let fillTab = A.store.get('d-filltab', 'data') === 'names' ? 'names' : 'data', nameOpen = null;
   const what = k => [k.includes('s') && 'skład', k.includes('w') && 'wartości odżywcze'].filter(Boolean).join(' i ');

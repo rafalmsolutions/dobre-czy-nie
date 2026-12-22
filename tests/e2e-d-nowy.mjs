@@ -42,7 +42,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   ok(await p.locator('.n').count() === 0 && await p.locator('.d-hero').count() === 1 && !(await p.evaluate(() => document.body.className)).includes('look-n') && await p.locator('link[href="n.css"], #nDigits').count() === 0, 'domyślnie stary wygląd, bez nowych stylów i przycisków');
   await p.goto(p.U + '?wyglad=nowy#/p/' + K.krem); await p.waitForTimeout(1300);
   ok(await h1(p) === 'Nie dla Kuby' && !/wyglad/.test(p.url()) && await LS(p, 'look') === 'nowy', 'link ?wyglad=nowy włącza nowy wygląd i znika z adresu');
-  await p.click('[data-n=more]'); await p.click('[data-n=look-old]'); await p.waitForTimeout(1300);
+  await p.goto(p.U + '#/rodzina/ustawienia'); await p.waitForTimeout(400); await p.click('[data-n=look-old]'); await p.waitForTimeout(1300); await p.go(K.krem);
   ok(await p.locator('.d-hero').count() === 1 && await LS(p, 'look') === 'stary', '„Wróć do starego wyglądu” działa');
   ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); }
 
@@ -71,8 +71,8 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   await p.goBack(); await p.waitForTimeout(150); ok(await h1(p) === 'Dlaczego?', 'Wstecz: Dlaczego'); await p.goBack(); await p.waitForTimeout(150); ok(await h1(p) === 'Nie dla Kuby', 'Wstecz: odpowiedź');
   await p.click('[data-n=alts]'); await p.waitForTimeout(250); await p.click('[data-n=swap]'); await p.waitForTimeout(1200); let it = (await LS(p, 'shelves')).shelves[0].items.map(i => i.code); ok(/Zamiast: Krem orzechowy/.test(one(await p.innerText('.n-head'))) && it.includes(K.slon), 'zamiana: nowy produkt na liście');
   await p.click('[data-n=unswap]'); await p.waitForTimeout(1200); it = (await LS(p, 'shelves')).shelves[0].items.map(i => i.code); ok(await h1(p) === 'Nie dla Kuby' && !it.includes(K.slon), 'zamiana cofnięta');
-  await p.click('[data-n=more]'); await p.click('[data-n=old]'); await p.waitForTimeout(400); ok(await p.locator('.d-hero').count() === 1 && await p.locator('.tabbar').isVisible(), 'dawny ekran produktu dostępny z „Więcej”'); await p.goBack(); await p.waitForTimeout(300); ok(await h1(p) === 'Więcej', 'Wstecz: z powrotem w nowym wyglądzie');
-  await p.goBack(); await p.waitForTimeout(200); await p.click('[data-n=leave]'); await p.waitForTimeout(400); ok(/#\/polki/.test(p.url()) && await p.locator('.tabbar').isVisible(), 'Wróć: poprzedni ekran');
+  await p.click('[data-n=more]'); await p.waitForTimeout(300); ok(await h1(p) === 'Więcej' && await p.locator('[data-n=cmp]').count() === 1 && await p.locator('[data-n=fill]').count() === 0, 'Więcej: porównanie jest, uzupełniania nie ma, bo produkt jest pełny');
+  await p.goBack(); await p.waitForTimeout(200); await p.click('[data-n=leave]'); await p.waitForTimeout(400); ok(/#\/polki/.test(p.url()) && await p.locator('#nNav .n-dock').isVisible() && !await p.locator('.tabbar').isVisible(), 'Wróć: lista zakupów i nowe menu');
   ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); }
 
 // 4. Jedna osoba, nowa osoba, kosmetyk, tryb bez ocen, własny składnik.
