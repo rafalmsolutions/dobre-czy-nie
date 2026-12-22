@@ -46,7 +46,8 @@
   N.prodOf = code => { if (!pc) { pc = A.store.get('cache', {}) || {}; Promise.resolve().then(() => { pc = null; }); } const c = pc[code]; return (A.detailCached && A.detailCached(code)) || (c && c.p) || null; };
 
   /* Nazwa z bazy pisana SAMYMI WIELKIMI LITERAMI czyta się gorzej i nie mieści: zostawiamy wielką tylko pierwszą. */
-  N.nm = s => { s = String(s || ''); const l = s.replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/g, ''); return l.length > 7 && l === l.toUpperCase() ? cap(low(s)) : s; };
+  N.nm = s => { s = String(s || ''); const l = s.replace(/[^A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]/g, ''); return l.length > 7 && l === l.toUpperCase() ? cap(low(s)) : cap(s); };
+  N.qty = q => String(q || '').trim().replace(/^(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)$/i, (m, n, u) => n.replace('.', ',') + '\u00a0' + u.toLowerCase());
   /* „dużo cukru i dużo tłuszczu nasyconego” → „dużo cukru i tłuszczu” */
   N.tight = t => String(t).replace(/(dużo|średnio|mało) (\S+) i \1 /, '$1 $2 i ').replace(/tłuszczu nasyconego/, 'tłuszczu');
   /* Wiersz produktu: zdjęcie ze znakiem stanu, nazwa, krótki powód, jedna akcja z prawej. */

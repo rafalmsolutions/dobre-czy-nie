@@ -11,13 +11,17 @@
   N.rate = list => list.map(p => { const pr = A.withDetail ? A.withDetail(p) : p, an = analyze(pr); return { pr, an, b: N.brief(pr, an) }; });
   const order = (a, b) => TIER[a.b.k] - TIER[b.b.k] || (b.an.score ?? -1) - (a.an.score ?? -1);
   const fine = x => TIER[x.b.k] === 0;
+  /* W bazie do działu trafiają też inne rzeczy (mus jabłkowy w „Musli”). Gdy nazwa wskazuje inny dział, produkt schodzi niżej, żeby nie był „naszym wyborem”. */
+  const off = (p, cat) => { const g = A.guessCategory(p.name), grp = k => (SHOP_CATEGORIES.find(c => c.key === k) || {}).group; return g === cat ? 0 : !g ? 15 : grp(g) === grp(cat) ? 10 : 40; };
+  const inDept = cat => (a, b) => TIER[a.b.k] - TIER[b.b.k] || ((b.an.score ?? -1) - off(b.pr, cat)) - ((a.an.score ?? -1) - off(a.pr, cat));
   const allergic = () => uniq(A.activeRows().flatMap(r => N.h.allergyItems(cleanProfile(r.p)).map(o => o.own ? '„' + o.gen + '”' : o.gen)));
   const UP = `<button class="n-round" type="button" data-x="up" data-id="#/szukaj" aria-label="Wróć">${ic(BACK)}</button>`;
   let pool = []; // produkty z ostatnio pokazanych list, do „na listę”
   const onList = c => Shelf.hasCode(A.shelves, c);
   /* Pod nazwą: powód, gdy jest o czym mówić; inaczej marka (po niej poznajesz produkt na półce). */
+  const brand = p => { const b = String(p.brand || '').split(',')[0].trim(); return !b || fold(p.name || '').includes(fold(b)) ? '' : b; };
   const row = (x, o = {}) => { const p = x.pr, on = onList(p.code), say = !fine(x);
-    return N.row({ id: p.code, key: 'p' + p.code, x: 'see', prod: p, name: p.name || 'Produkt bez nazwy', b: x.b, sub: say ? x.b.t : [p.brand && fold(p.name || '').includes(fold(p.brand)) ? '' : p.brand, p.quantity].filter(Boolean).join(', '), label: `${p.name}. ${x.b.t}`,
+    return N.row({ id: p.code, key: 'p' + p.code, x: 'see', prod: p, name: p.name || 'Produkt bez nazwy', b: x.b, sub: [say && x.b.k !== 'unk' ? x.b.t : '', !say || x.b.k === 'unk' ? brand(p) : '', say && x.b.k === 'unk' ? x.b.t : '', say ? '' : N.qty(p.quantity)].filter(Boolean).join(', '), label: `${p.name}. ${x.b.t}`,
       right: o.right != null ? o.right : N.rowBtn('tolist', p.code, on ? CHECK : PLUS, on ? 'Już na liście' : 'Na listę: ' + p.name, on ? 'on' : '') }); };
   act.see = code => A.go('#/p/' + code);
   let last = null;
@@ -45,7 +49,7 @@
       const l = res.list, cats = A.srch.catHits(q);
       pool = l.concat(pool).slice(0, 200);
       body = (cats.length ? `<div class="n-quick">${cats.map(c => `<button type="button" data-x="goto" data-id="#/lista/${esc(c.key)}">Dział: ${esc(c.label)}</button>`).join('')}</div>` : '')
-        + (l.length ? `<p class="n-note" role="status">${res.state === 'local' ? 'Z Twojego telefonu. Szukam dalej…' : `${l.length > 20 ? '20 najlepszych' : l.length + ' ' + plural(l.length, 'produkt', 'produkty', 'produktów')}, najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'} na górze`}</p><ul class="n-list">${l.slice(0, 20).map(x => row(x)).join('')}</ul>`
+        + (l.length ? `<p class="n-note" role="status">${res.state === 'local' ? 'Z Twojego telefonu. Szukam dalej…' : l.some(fine) ? `${l.length > 20 ? 'Pierwsze 20 produktów' : l.length + ' ' + plural(l.length, 'produkt', 'produkty', 'produktów')}, najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'} na górze` : 'Nie mamy nic pewnego. Produkt z półki zeskanuj, sprawdzimy dokładnie.'}</p><ul class="n-list">${l.slice(0, 20).map(x => row(x)).join('')}</ul>`
           : res.state === 'done' ? `<section class="n-none2"><h2>Nie znamy „${esc(q)}”</h2><p>Może w bazie nazywa się inaczej. Z kodem szukamy dokładnie.</p>${btn('scan', 'Zeskanuj kod')}${btn('', 'Dopisz do listy bez sprawdzania', true, ' data-x="addword"')}</section>`
           : res.state === 'error' ? `<section class="n-none2"><h2>Brak połączenia</h2><p>Nie udało się przeszukać bazy. Sprawdź internet.</p>${btn('', 'Spróbuj ponownie', false, ' data-x="fagain"')}</section>` : wait(5));
     } else body = wait(5);
@@ -86,10 +90,11 @@
     else if (d.error) body = `<section class="n-none2"><h2>${esc(A.ERR_TEXT[d.error][0])}</h2><p>${esc(A.ERR_TEXT[d.error][1])}</p>${btn('', 'Spróbuj ponownie', false, ' data-x="lagain"')}</section>`;
     else {
       const all = N.rate(d.list.filter(p => p.name)).filter(x => x.an.score != null && x.an.parts.length >= 2), inSt = only ? all.filter(x => A.storeOf(x.pr, only)) : all;
-      const good = inSt.filter(fine).sort(order), names = new Set(), uniqd = good.filter(x => { const k = fold(x.pr.name + '|' + (x.pr.brand || '')); return !names.has(k) && names.add(k); });
-      const l = uniqd.length ? uniqd : inSt.filter(x => x.b.k !== 'no').sort(order).slice(0, 5); pool = l.concat(pool).slice(0, 200);
-      const top = uniqd[0], rest = uniqd.length ? l.slice(1) : l, lim = more ? 40 : 7;
-      body = `${top ? bigRow(top) : `<section class="n-none2"><h2>${only ? 'W tym sklepie nic nie znaleźliśmy' : 'Nic nie znaleźliśmy'}</h2><p>${inSt.length ? `Sprawdziliśmy ${inSt.length} ${plural(inSt.length, 'produkt', 'produkty', 'produktów')}. ${l.length ? 'Niżej są najbliższe, z powodem.' : 'Żaden nie pasuje.'}` : only ? 'Baza rzadko wie, w którym sklepie jest produkt. Wybierz „Każdy sklep”.' : 'W tym dziale baza nie ma jeszcze produktów ze składem.'}</p></section>`}
+      const by = inDept(c.key), good = inSt.filter(fine).sort(by), names = new Set(), uniqd = good.filter(x => { const k = fold(x.pr.name + '|' + (x.pr.brand || '')); return !names.has(k) && names.add(k); });
+      const l = uniqd.length ? uniqd : inSt.filter(x => x.b.k !== 'no').sort(by).slice(0, 5); pool = l.concat(pool).slice(0, 200);
+      const cnt = {}; if (!l.length) inSt.forEach(x => { const t = x.b.t.includes(': ') ? x.b.t.split(': ').pop().split(' ')[0] : ''; if (t) cnt[t] = (cnt[t] || 0) + 1; }); const why = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
+      const top = uniqd[0], rest = uniqd.length ? l.slice(1) : l, lim = more ? 40 : rest.length < 11 ? 11 : 7;
+      body = `${top ? bigRow(top) : `<section class="n-none2"><h2>${only ? 'W tym sklepie nic nie znaleźliśmy' : 'Nic nie znaleźliśmy'}</h2><p>${inSt.length ? `Sprawdziliśmy ${inSt.length} ${plural(inSt.length, 'produkt', 'produkty', 'produktów')}. ${l.length ? 'Niżej są najbliższe, z powodem.' : 'Żaden nie pasuje.' + (why ? ` Najczęstszy powód: ${esc(why)}.` : '')}` : only ? 'Baza rzadko wie, w którym sklepie jest produkt. Wybierz „Każdy sklep”.' : 'W tym dziale baza nie ma jeszcze produktów ze składem.'}</p></section>`}
         ${al.length && top ? `<p class="n-note">W ich składzie nie widać: ${esc(N.h.few(al, 4))}. Przed zakupem sprawdź etykietę.</p>` : ''}
         ${rest.length ? `<ul class="n-list">${rest.slice(0, lim).map(x => row(x)).join('')}</ul>` : ''}${rest.length > lim ? `<button class="n-link n-morealt" type="button" data-x="lmore">Pokaż jeszcze ${Math.min(33, rest.length - lim)}</button>` : ''}
         ${top && inSt.length < d.list.length ? `<p class="n-note">Sprawdziliśmy ${inSt.length} z ${d.list.length} produktów w bazie. O reszcie za mało wiemy.</p>` : ''}`;
@@ -101,7 +106,7 @@
   }
   /* Pierwszy na liście = nasz wybór: większy, z oceną i przyciskiem. */
   function bigRow(x) { const p = x.pr, on = onList(p.code), s = x.b.k === 'plain' ? '' : sym(x.b.k, x.b.seen);
-    return `<section class="n-card n-best nr-${x.b.k}${x.b.seen ? ' seen' : ''}"><button class="n-bestm" type="button" data-x="see" data-id="${esc(p.code)}"><span class="n-bpic">${pic(p)}${s}</span><span><small>${A.family.length ? 'Nasz' : 'Twój'} wybór</small><b>${esc(N.nm(p.name))}</b><span>${esc([p.brand, p.quantity].filter(Boolean).join(', '))}</span>${A.profile.noScores ? '' : `<span>ocena składu <b class="n-sc">${x.an.score}</b> na 100</span>`}</span></button>
+    return `<section class="n-card n-best nr-${x.b.k}${x.b.seen ? ' seen' : ''}"><button class="n-bestm" type="button" data-x="see" data-id="${esc(p.code)}"><span class="n-bpic">${pic(p)}${s}</span><span><small>${A.family.length ? 'Nasz' : 'Twój'} wybór</small><b>${esc(N.nm(p.name))}</b><span>${esc([brand(p), N.qty(p.quantity)].filter(Boolean).join(', '))}</span>${A.profile.noScores ? '' : `<span>ocena składu <b class="n-sc">${x.an.score}</b> na 100</span>`}</span></button>
       <button class="n-btn${on ? ' on' : ''}" type="button" data-x="tolist" data-id="${esc(p.code)}">${on ? 'Na liście' : 'Na listę'}</button></section>`; }
   act.lcat = k => { history.replaceState(history.state, '', '#/lista/' + k); A.render(); };
   act.lstore = k => { only = k || null; more = false; if (shown) drawList(shown.c, shown.d); };
