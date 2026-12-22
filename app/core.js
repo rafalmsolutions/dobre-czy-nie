@@ -440,13 +440,16 @@ const wordText = s => ' ' + fold(s).replace(/[^a-z0-9%]+/g, ' ').trim() + ' ';
 const ANIMAL_CATS = [
   ['ser', ['en:cheeses']], ['wędlina', ['en:prepared-meats', 'en:sausages', 'en:hams', 'en:cold-cuts']], ['mięso', ['en:meats', 'en:poultries', 'en:meats-and-their-products']],
   ['ryba lub owoce morza', ['en:fishes', 'en:seafood', 'en:fishes-and-their-products', 'en:canned-fishes']], ['jajka', ['en:eggs', 'en:chicken-eggs']],
+  ['ryba', ['en:fishes', 'en:canned-fishes']],
   ['nabiał', ['en:dairies', 'en:milks', 'en:yogurts', 'en:butters', 'en:creams', 'en:quarks', 'en:fermented-milk-products', 'en:dairy-desserts']]];
+/* 3.0.40: sama kategoria wystarcza, żeby powiedzieć „jest” (twaróg bez zaznaczonego alergenu to dalej mleko). */
+const CAT_ALLERGEN = { milk: ['ser', 'nabiał'], eggs: ['jajka'], fish: ['ryba'] };
 const VEGAN_ONLY_CATS = [['miód', ['en:honeys']]];
 function animalCategory(prod, vegan, only) {
   const cats = (prod.categories || []).filter(c => typeof c === 'string');
   const labels = new Set(prod.labels || []), analysis = new Set(prod.analysis || []);
   if (cats.some(c => /plant-based|vegan|substitute|alternative/.test(c))) return '';
-  if (labels.has('en:vegan') || analysis.has('en:vegan') || (!vegan && labels.has('en:vegetarian'))) return '';
+  if (labels.has('en:vegan') || analysis.has('en:vegan') || (!vegan && !only && labels.has('en:vegetarian'))) return ''; // ser z etykietą „wegetariański” to dalej nabiał
   // Wegetarianie jedzą nabiał, sery i jajka – dla nich liczy się tylko mięso, wędlina i ryba.
   let rules = vegan ? ANIMAL_CATS.concat(VEGAN_ONLY_CATS) : ANIMAL_CATS.filter(([n]) => !['ser', 'jajka', 'nabiał'].includes(n));
   if (only) rules = ANIMAL_CATS.filter(([n]) => only.includes(n)); // 3.0.21: wybrane grupy (bez mleka: ser, nabiał; pescetarianie: mięso, wędlina)
@@ -526,6 +529,7 @@ function matchProfile(prod, an, profile) {
       const o = PROFILE_OPTIONS.allergens.find(x => x.key === k);
       const inTags = o.tags.some(t => tags.has(t)), inText = hasWord(mainText, o.words) || !!(o.butter && hasButter(mainRaw)) || foreign(mainRaw, k), inCodes = (o.codes || []).some(c => codes.has(c));
       if (inTags || inText || inCodes) fail(o.label, 'zawiera');
+      else if (CAT_ALLERGEN[k] && animalCategory(prod, false, CAT_ALLERGEN[k])) fail(o.label, `to ${animalCategory(prod, false, CAT_ALLERGEN[k])} (kategoria w bazie)`);
       else if (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words) || (o.butter && hasButter(traceRaw)) || foreign(traceRaw, k)) res.traces.push(o.label);
       else if (!allergenDataKnown) { unknown(o.label); res.unkAllergy = true; }
     });

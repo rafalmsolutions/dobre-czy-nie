@@ -421,6 +421,13 @@
       const picked = await A.pickCompareCats(mine.prod, c => A.fetchCategory(c, onWait));
       const cats = picked.cats; let list = picked.list;
       if (cur !== mine || !body()) return;
+      // 3.0.40: przy alergii i dietach zamienniki sprawdzamy na pełnych danych; niesprawdzonych nie polecamy.
+      const strict = A.strictAlts && A.strictAlts();
+      if (strict) {
+        const top = list.filter(x => x.code !== mine.prod.code && x.name && sameUse(mine.prod, x)).map(x => ({ x, an: analyze(x) })).filter(o => o.an.score != null && A.activeRows().every(r => personalMatch(o.x, o.an, r.p).status !== 'fail')).sort((a, b) => b.an.score - a.an.score).slice(0, 24).map(o => o.x.code);
+        await Promise.race([A.loadDetails(top), new Promise(r => setTimeout(r, 6000))]);
+        if (cur !== mine || !body()) return;
+      }
       if (A.withDetail) list = list.map(A.withDetail); // pełne dane produktów, które już znamy (te same wyniki co na liście i po otwarciu)
       const cmp = compareInCategory(mine.prod, mine.an, list, A.profile);
       // Nazwy kategorii w bazie bywają po angielsku albo francusku, więc podajemy polską nazwę z naszej listy, jeśli pasuje.
@@ -439,7 +446,7 @@
       // Zamiennik musi należeć do tej samej, najwęższej kategorii co skanowany produkt (krem orzechowy → krem orzechowy, a nie dżem),
       // a dopasowanie musi być co najmniej dobre i wyższe niż obecnego produktu.
       const narrow = cats[0];
-      const useList = list.filter(x => sameUse(mine.prod, x));
+      const useList = list.filter(x => sameUse(mine.prod, x) && (!strict || A.detailCached(x.code)));
       const altSrc = narrow ? compareInCategory(mine.prod, mine.an, useList.filter(x => (x.categories || []).includes(narrow)), A.profile).alternatives : compareInCategory(mine.prod, mine.an, useList, A.profile).alternatives;
       const alts = altSrc.map(x => Object.assign(x, { pm: personalMatch(x.pr, x.an, A.profile), my: A.inMyStore(x.pr) })).filter(x => x.pm.pct != null && x.pm.pct >= 50 && (mine.pm.pct == null || x.pm.pct > mine.pm.pct))
         .sort((a, b) => !!b.my - !!a.my); // najpierw z Twoich sklepów (kolejność wśród nich bez zmian)
@@ -452,7 +459,7 @@
       }
       if (alts.length) {
         const best = alts[0];
-        A.setHistoryAlt(mine.prod.code, { code: best.pr.code, name: best.pr.name, image: A.safeImg(best.pr.image), pct: best.pm.pct, level: best.pm.level, label: best.pm.label, ask: !!best.pm.ask });
+        A.setHistoryAlt(mine.prod.code, { code: best.pr.code, name: best.pr.name, image: A.safeImg(best.pr.image), pct: best.pm.pct, level: best.pm.level, label: best.pm.label, ask: !!best.pm.ask, v: strict ? 1 : 0 });
         out.push(`<h3 class="sec-h alt-h">Zamień na lepsze</h3><div class="list">${alts.map(x => { const img = A.safeImg(x.pr.image); return `<div class="item alt" style="cursor:default"><a class="row grow" href="#/p/${esc(x.pr.code)}" style="text-decoration:none;color:inherit">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}<span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.my ? 'jest w: ' + A.storeLabel(x.my) : '', x.pm.label].filter(Boolean).join(' · '))}</span></span><span class="pct ${A.pctClass(x.pm.level)} alt-score"${A.pctStyle(x.pm.pct, x.pm.ask)}>${x.pm.pct == null ? '–' : x.pm.pct + '%'}</span></a><button class="btn btn-green btn-sm" type="button" data-act="swap-alt" data-code="${esc(x.pr.code)}">Zamień</button></div>`; }).join('')}</div><p class="small muted">Zamiana dodaje zamiennik do listy zakupów${A.pt(' (+15 pkt)')}. Ceny i dostępność w Twoim sklepie mogą się różnić.</p>`);
       } else if (cmp.enough && mine.an.score != null && !A.dataGaps(mine.prod, mine.snapshot).length) out.push(`<p class="small muted">${cmp.betterThan >= 70 ? 'To jeden z lepszych wyborów w tej kategorii.' : 'Nie znaleźliśmy wyraźnie lepszego zamiennika.'}</p>`);
       body().innerHTML = out.join('') || '<p class="small muted">Nie mamy jeszcze podobnych produktów do porównania.</p>';

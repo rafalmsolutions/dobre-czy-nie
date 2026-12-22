@@ -15,7 +15,7 @@ serwery Open Food Facts są przeciążone. Dane: Open Food Facts, licencja ODbL.
 Użycie: python3 scripts/build_data.py --out site/data [--base URL] [--limit N]
 Tylko biblioteka standardowa Pythona.
 """
-import argparse, html, json, os, re, sys, time, urllib.error, urllib.parse, urllib.request
+import argparse, html, json, os, re, sys, time, unicodedata, urllib.error, urllib.parse, urllib.request
 from collections import defaultdict
 
 SEARCH = 'https://search.openfoodfacts.org/search'
@@ -161,7 +161,55 @@ def ingredients_ok(h, ing):
     st = tags(pick(h, 'states_tags', 'states'), 80)
     if 'en:ingredients-completed' not in st or not (ing or h.get('ingredients_n')):
         return False
-    return text(h.get('lang'), 5) == 'pl' or any(t.startswith('pl:') for t in ing)
+    pl = [t[3:] for t in ing if t.startswith('pl:')]
+    # Same nierozpoznane składniki bez śladu polszczyzny („pl:Pasteurised Skimmed Milk”) to skład w innym języku.
+    if pl and len(pl) == len(ing) and not re.search(r'[ąćęłńóśźż]|\b(sol|cukier|woda|mleko|maka|mieso|olej|kultury|bakterii|z|i|w)\b', ' '.join(pl).lower().replace('-', ' ')):
+        return False
+    return text(h.get('lang'), 5) == 'pl' or bool(pl)
+
+
+# 3.0.40: alergeny wyczytane z listy składników. Baza często nie zaznacza alergenu, choć w składzie jest „mleko”; kopia nie ma tekstu
+# składu, więc bez tego aplikacja polecała twaróg osobie z alergią na mleko. Tylko dodajemy, nigdy nie usuwamy.
+ING_ALLERGENS = {
+    'en:milk': r'(?<!coconut )(?<!almond )(?<!oat )(?<!soy )(?<!soya )(?<!rice )\bmilk\b|\bmilkfat|\bdairy\b|\bbuttermilk|(?<!cocoa )(?<!shea )(?<!peanut )(?<!nut )(?<!almond )\bbutter\b(?! bean)|\bcheese|(?<!coconut )\bcream\b(?! of tartar)|\bwhey|\byogh?urt|\blactose|\bcasein|\bquark\b|\bkefir|\bmozzarella|\bmascarpone|\bparmigiano|\bricotta|\bcurd\b(?<!bean curd)',
+    'en:gluten': r'\bgluten\b|(?<!buck)\bwheat|\bbarley|\brye\b|\boats?\b|\bspelt|\bsemolina|\bmalt\b|\bdurum|\bbulgur|\bcouscous|\bkamut',
+    'en:eggs': r'\beggs?\b(?! plant)|\balbumen|\blysozyme',
+    'en:nuts': r'\btree nut|\bnuts?\b(?<!coco nut)(?<!pine nut)|\bhazelnut|\balmond|\bwalnut|\bcashew|\bpistachio|\bpecan|\bmacadamia|\bbrazil nut',
+    'en:peanuts': r'\bpeanut', 'en:soybeans': r'\bsoya?\b|\bsoybean|\btofu', 'en:sesame-seeds': r'\bsesame|\btahin', 'en:celery': r'\bceler',
+    'en:mustard': r'\bmustard', 'en:sulphur-dioxide-and-sulphites': r'\bsul(f|ph)ite|\b(meta|di)bisulf|\be22[0-8]\b|\bsul(f|ph)ur dioxide',
+    'en:fish': r'\bfish\b|\bsalmon|\btuna|\bcod\b|\bherring|\banchov|\bmackerel|\bsardine|\bpollock|\btrout',
+    'en:crustaceans': r'\bcrustacean|\bshrimp|\bprawn|\bcrab\b|\blobster', 'en:molluscs': r'\bmollus|\bmussel|\bsquid|\boyster|\bclam\b', 'en:lupin': r'\blupin'}
+ING_ALLERGENS = {k: re.compile(v) for k, v in ING_ALLERGENS.items()}
+
+
+def polish_words(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'data.js')):
+    """Polskie nazwy alergenów z app/data.js (jedno źródło słów dla aplikacji i kopii)."""
+    src = open(path, encoding='utf-8').read()
+    src = src[src.index('const PROFILE_OPTIONS'):src.index('diet: [')]
+    out = {}
+    for tag, words in re.findall(r"tags: \['(en:[a-z-]+)'\],(?: butter: true,)? words: \[([^\]]*)\]", src):
+        out[tag] = [' ' + w for w in re.findall(r"'([^']*)'", words)]
+    return out
+
+
+PL_ALLERGENS = polish_words()
+PL_BUTTER = re.compile(r' masl(o|a|em|u) (?!(z )?(kakaow|shea|karite|roslinn|orzech|orzesz|arachid|migdal|sezam|kokosow|slonecznik|pistacj|nerkow|mango))')
+
+
+def allergens_from_ingredients(ing):
+    out = []
+    for t in ing:
+        lang, _, name = t.partition(':')
+        s = ' ' + unicodedata.normalize('NFD', name.lower().replace('ł', 'l')).encode('ascii', 'ignore').decode().replace('-', ' ').strip() + ' '
+        if re.search(r' (bez|free|without) ', s):
+            continue
+        for tag, rx in ING_ALLERGENS.items():
+            if tag in out:
+                continue
+            # W polu na polski skład bywa tekst angielski („pl:Pasteurised Skimmed Milk”), więc angielskie nazwy sprawdzamy zawsze.
+            if rx.search(s) or lang == 'pl' and (any(w in s for w in PL_ALLERGENS.get(tag, [])) or tag == 'en:milk' and PL_BUTTER.search(s)):
+                out.append(tag)
+    return out
 
 
 def compact(h):
@@ -194,7 +242,7 @@ def compact(h):
         'nutriscore_grade': text(h.get('nutriscore_grade'), 20), 'nova_group': nova if isinstance(nova, int) and 1 <= nova <= 4 else None,
         # Dodatki E z listy składników; gdy składu brak – „nie wiadomo” (null).
         'additives_tags': [t for t in ing if re.match(r'^en:e\d{3}', t)] if (ing or h.get('ingredients_n')) else None,
-        'allergens_tags': tags(pick(h, 'allergens_tags', 'allergens')), 'traces_tags': tags(pick(h, 'traces_tags', 'traces')),
+        'allergens_tags': list(dict.fromkeys(tags(pick(h, 'allergens_tags', 'allergens')) + allergens_from_ingredients(ing))), 'traces_tags': tags(pick(h, 'traces_tags', 'traces')),
         'ingredients_analysis_tags': tags(pick(h, 'ingredients_analysis_tags', 'ingredients_analysis')),
         'labels_tags': tags(pick(h, 'labels_tags', 'labels')),
         'ing_ok': 1 if ingredients_ok(h, ing) else '',

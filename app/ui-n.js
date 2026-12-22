@@ -75,7 +75,7 @@
   /* 3.0.39: te same rzeczy nazwane w obcym języku, tylko do zaznaczenia w składzie. */
   const F_KEY = new Map(PROFILE_OPTIONS.allergens.map(x => [x.words, x.key])), F_SUGAR = /(^|[^a-z])(sugar|zucker|sucre |zucchero|azucar|cukr|cukor|glucose|fructose|syrup|sirup|sirop)/, F_PALM = /(^|[^a-z])palm/;
   const hitF = (seg, words) => F_KEY.has(words) ? foreignHas(seg, F_KEY.get(words)) : words === SUGAR_WORDS ? F_SUGAR.test(fold(seg) + ' ') : words === W.palm.words && F_PALM.test(fold(seg));
-  const hit = (seg, words) => { const c = cleanForMatch(seg); return Array.isArray(words) ? words.some(w => c.includes(' ' + fold(w))) || (words === MILK_WORDS && hasButter(seg)) : hasWords(c, words); };
+  const hit = (seg, words) => { const c = cleanForMatch(seg); if (words === MILK_WORDS && /kultur/.test(c) && !/ mlek| mlecz/.test(c)) return false; return Array.isArray(words) ? words.some(w => c.includes(' ' + fold(w))) || (words === MILK_WORDS && hasButter(seg)) : hasWords(c, words); };
   function sides(prod) {
     const ing = String(prod.ingredients || ''), at = traceAt(ing);
     return at >= 0 ? [ing.slice(0, at), ing.slice(at)] : [ing, ''];
@@ -115,7 +115,7 @@
     }
     allergyItems(p).forEach(o => {
       const f = fail(o.fail), base = { al: true, key: o.key, t: o.t, gen: o.own ? '„' + o.gen + '”' : o.gen, words: o.words, list: o.list, own: o.own };
-      if (f) { const w = foundIn(prod, o.words); out.push(Object.assign(base, { k: 'no', why: w.length ? and(w) : low(o.t), solo: o.own ? 'jest w składzie' : (o.pl ? 'są' : 'jest') + ', a masz alergię', seen: !!w.length })); }
+      if (f) { const w = foundIn(prod, o.words), kat = /^to (.+) \(kategoria/.exec(f.why || ''); out.push(Object.assign(base, { k: 'no', kat: kat && kat[1], why: w.length ? and(w) : low(o.t), solo: o.own ? 'jest w składzie' : (o.pl ? 'są' : 'jest') + ', a masz alergię', seen: !!w.length })); }
       else if (m.traces.includes(o.tr)) out.push(Object.assign(base, { k: 'trace', why: (o.pl ? 'mogą być ' : 'może być ') + low(o.t), solo: (o.pl ? 'mogą' : 'może') + ' być, a masz alergię' }));
       else if (unk(o.unk || o.fail)) out.push(Object.assign(base, { k: 'unk', why: low(o.t) + '?', solo: 'nie wiemy' }));
       else out.push(Object.assign(base, { k: 'ask', why: 'nie widać ' + base.gen, solo: 'nie widać' }));
@@ -238,8 +238,9 @@
     return (p.kind === 'cosmetic' ? 'Skład z bazy kosmetyków' : 'Skład z bazy') + when;
   };
 
-  /* 3.0.39: następny skan zawsze pod ręką, także przy „Nie dla Kuby”. */
-  const SCAN = '<button class="n-scan" type="button" data-n="scan" aria-label="Skanuj"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button>';
+  /* 3.0.40: następny skan zawsze pod ręką, także przy „Nie dla Kuby”. */
+  // Zawsze w tym samym miejscu: prawy dolny róg, pod kciukiem. Granatowy, gdy to główna czynność.
+  const foot2 = (sec, main) => `<div class="n-foot2">${sec}<button class="n-btn n-scan${main ? '' : ' sec'}" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button></div>`;
   /* Nagłówek odpowiedzi. */
   function headOf(cur, ppl, solo, seen) {
     const top = ppl[0], k = top.k, act = A.activeRows().length, off = A.offRows().length, r0 = solo ? top.rs[0] : null;
@@ -256,7 +257,7 @@
     if (k === 'na') return 'Sprawdź etykietę';
     if (fresh) return 'Nic w nadmiarze';
     if (k === 'mid') return cap((r0 || top.rs[0]).why);
-    if (cur.prod.kind === 'food' && !A.profile.noScores && cur.an && cur.an.score != null && cur.an.score < 50) return 'Pasuje, ale słaby skład';
+    if (cur.prod.kind === 'food' && !A.profile.noScores && cur.an && cur.an.score != null && cur.an.score < 50) return `Pasuje, ocena ${cur.an.score} na\u00a0100`; // liczba z metody zamiast słowa „słaby”: to nasza ocena, nie fakt o produkcie
     if (solo) return 'Pasuje Ci';
     if (off || act !== A.familyRows().length) return ppl.length === 1 ? 'Pasuje: ' + top.name : `Pasuje ${ppl.length} osobom`;
     return 'Pasuje wszystkim';
@@ -332,23 +333,28 @@
 
   function buttons(cur, ppl, solo, seen) {
     const k = ppl[0].k, need = ppl.some(x => x.asks.length) && seen !== 'now', none = noRules(cur.prod), fresh = none && cur.prod.kind !== 'cosmetic' && A.activeRows().length === 1;
-    if (cur.taken) return btn('scan', 'Skanuj dalej') + btn('list', 'Pokaż listę', true);
+    if (cur.taken) return foot2(btn('list', 'Pokaż listę', true), true);
+    const swapBtn = (a, small) => `<button class="n-swap" type="button" data-n="swap">${pic(a.pr, 'sm')}<span><b>Zamień na: ${esc(a.pr.name)}</b><small>${esc(small)}${a.my ? ', ' + esc(A.storeLabel(A.inMyStore(a.pr))) : ''}</small></span></button>`;
+    const wait = t => `<div class="n-swap wait" role="status">${t}</div>`;
+    // Nie pasuje: zamiennik albo następny skan. Po nieudanej zamianie najpierw jej cofnięcie.
     if (k === 'no') {
       const a = cur.nAlt, take = btn('take', 'Weź mimo to', true);
-      if (a === undefined) return '<div class="n-swap wait" role="status">Szukam zamiennika…</div>' + take;
-      if (!a) return btn('leave', 'Zostawiam') + take;
-      return `<button class="n-swap" type="button" data-n="swap">${pic(a.pr, 'sm')}<span><b>Zamień na: ${esc(a.pr.name)}</b><small>${a.ask ? 'sprawdź etykietę' : solo ? 'pasuje Ci' : 'pasuje wszystkim'}${a.my ? ', ' + esc(A.storeLabel(A.inMyStore(a.pr))) : ''}</small></span></button>` + take;
+      if (cur.swapFrom) return btn('unswap', 'Cofnij zamianę') + foot2(take);
+      if (a === undefined) return wait('Szukam zamiennika…') + foot2(take);
+      return a ? swapBtn(a, a.ask ? 'sprawdź etykietę' : solo ? 'pasuje Ci' : 'pasuje wszystkim') + foot2(take) : foot2(take, true);
     }
-    if (k === 'trace') return btn('leave', 'Zostawiam') + btn('take', 'Biorę mimo śladów', true);
+    if (k === 'trace') return (cur.swapFrom ? btn('unswap', 'Cofnij zamianę') : '') + foot2(btn('take', 'Biorę mimo śladów', true), !cur.swapFrom);
     if (wantsBetter(cur, ppl)) {
       const a = cur.nAlt, take = btn('take', 'Do koszyka', true);
-      if (a === undefined) return '<div class="n-swap wait" role="status">Szukam lepszego…</div>' + take;
-      if (a) return `<button class="n-swap" type="button" data-n="swap">${pic(a.pr, 'sm')}<span><b>Zamień na: ${esc(a.pr.name)}</b><small>${esc(a.gain)}${a.my ? ', ' + esc(A.storeLabel(A.inMyStore(a.pr))) : ''}</small></span></button>` + take;
+      if (a === undefined) return wait('Szukam lepszego…') + foot2(take);
+      if (a) return swapBtn(a, a.gain) + foot2(take);
     }
-    if (k === 'unk' && none && cur.prod.kind !== 'cosmetic') return btn('take', 'Do koszyka') + (fresh ? btn('profile', 'Powiedz, czego nie jesz', true) : btn('scan', 'Skanuj dalej', true));
-    if (k === 'unk') return needPhoto(cur, ppl) ? fileBtn('Sfotografuj skład') + btn('leave', 'Zostawiam', true) : (ppl[0].al ? btn('leave', 'Zostawiam') + btn('take', 'Weź mimo to', true) : btn('take', 'Do koszyka') + btn('leave', 'Zostawiam', true));
-    const sec = cur.swapFrom ? btn('unswap', 'Cofnij zamianę', true) : k === 'ask' && need ? btn('take-home', 'Biorę, sprawdzę w domu', true) : ['warn', 'soft'].includes(k) ? btn('leave', 'Zostawiam', true) : fresh ? btn('profile', 'Powiedz, czego nie jesz', true) : btn('scan', 'Skanuj dalej', true);
-    return (need ? btn('label', 'Sprawdzam etykietę') : btn('take', 'Do koszyka')) + (fresh && k === 'warn' ? btn('profile', 'Powiedz, czego nie jesz', true) : sec);
+    const undo = cur.swapFrom ? btn('unswap', 'Cofnij zamianę', true) : '', tell = fresh ? btn('profile', 'Czego nie jesz?', true) : '';
+    if (k === 'unk' && !none) {
+      if (needPhoto(cur, ppl)) return fileBtn('Sfotografuj skład') + foot2(undo || (ppl[0].al ? '' : btn('take', 'Do koszyka', true)));
+      if (ppl[0].al) return foot2(undo || btn('take', 'Weź mimo to', true), true);
+    }
+    return need ? btn('label', 'Sprawdzam etykietę') + foot2(undo || btn('take-home', 'Sprawdzę w domu', true)) : btn('take', 'Do koszyka') + foot2(undo || tell);
   }
 
   function lessHtml(p) {
@@ -362,7 +368,7 @@
     const list = ppl.length ? ppl : [{ id: 'me', me: true, name: 'Ty', rs: [], k: 'yes', why: '', asks: [], look: '' }];
     const seen = N.seen(cur, list), t = tilesOf(cur, list, solo, seen), off = A.offRows();
     const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (p.name || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
-    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${SCAN}${rbtn('more', 'Więcej', DOTS)}</div>
+    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${rbtn('more', 'Więcej', DOTS)}</div>
       <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : p.name || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
@@ -402,8 +408,8 @@
     try {
       if (p.kind === 'food' && (p.categories || []).length) a = await Promise.race([wait, (async () => {
         const g = await A.pickCompareCats(p, c => A.fetchCategory(c)), use = (A.withDetail ? g.list.map(A.withDetail) : g.list).filter(x => A.sameUse(p, x)), nar = g.cats[0];
-        if (cur.nPpl[0].k !== 'no') return betterPick(cur, nar ? use.filter(x => (x.categories || []).includes(nar)) : use);
-        return A.familyAltPick(p, nar ? use.filter(x => (x.categories || []).includes(nar)) : use) || (nar ? A.familyAltPick(p, use) : null);
+        const near = nar ? use.filter(x => (x.categories || []).includes(nar)) : use, pick = cur.nPpl[0].k !== 'no' ? l => betterPick(cur, l) : l => A.familyAltPick(p, l);
+        return await A.sureAlt(near, pick) || (nar && cur.nPpl[0].k === 'no' ? A.sureAlt(use, pick) : null);
       })()]);
     } catch (e) { a = null; }
     cur.nAlt = a || null; cur.nAltBusy = false;
@@ -419,11 +425,11 @@
     const bad = rs.filter(r => ['no', 'trace', 'soft', 'warn', 'mid'].includes(r.k) && r.words), top = rs[0] || { k: 'yes' }, has = !!String(p.ingredients || '').trim(), [main, tr] = sides(p);
     const st = has && !(cur.local || p.localIngr) ? ingredientsState(p.ingredients) : '', alien = has && ingredientsState(p.ingredients) === 'foreign';
     let any = false; const now = N.seen(cur, cur.nPpl) === 'now', ok = t => t.k === 'ask' && now ? ' seen' : '';
-    const paint = (txt, isTr) => cut(txt).map(t => { if (isSep(t)) return esc(t); const r = bad.find(x => (isTr ? x.k === 'trace' : x.k !== 'trace') && (hit(t, x.words) || (alien && hitF(t, x.words)))); if (!r) return esc(t); any = true; return ` <mark class="m-${r.k}">${esc(t.trim())}</mark>`; }).join('');
+    const paint = (txt, isTr) => cut(txt).map(t => { if (isSep(t)) return esc(t); const r = bad.find(x => (isTr ? x.k === 'trace' : x.k !== 'trace') && (hit(t, x.words) || (alien && hitF(t, x.words)))); if (!r) return esc(t); any = true; return `${/^\s/.test(t) ? ' ' : ''}<mark class="m-${r.k}">${esc(t.trim())}</mark>`; }).join('');
     const body = paint(main, false) + (tr ? ' ' + paint(tr, true) : '');
     const src = cur.local || p.localIngr ? (p.via === 'photo' ? 'z Twojego zdjęcia' : 'wpisany przez Ciebie') : has ? 'z bazy, sprawdź etykietę' : cur.snapshot && p.ingOk ? 'bez połączenia' : 'brak w bazie';
     const al = rs.filter(r => r.al), g = askNames(uniq(al.map(r => r.gen))), per = p.drink ? '100 ml' : '100 g';
-    const note = top.note || (top.k === 'no' ? (any ? (alien ? `Skład nie jest po polsku. Zaznaczone słowo oznacza: ${low(top.t)}.` : '') : alien ? `Baza zaznacza alergen: ${low(top.t)}. Skład nie jest po polsku i nie umiemy wskazać tego słowa.` : `Baza zaznacza alergen: ${low(top.t)}. W tekście składu go nie widać.`) : top.k === 'trace' ? (any ? 'Tak podaje producent.' : `Baza zaznacza możliwe ślady: ${low(top.t)}.`) : top.k === 'unk' ? (top.al ? (st === 'foreign' ? `Skład nie jest po polsku. Nie znaleźliśmy w nim ${g}, ale nie mamy pewności. Sprawdź polską etykietę.` : st === 'cut' ? `Skład w bazie jest urwany. Poszukaj na opakowaniu: ${g}.` : `Poszukaj na opakowaniu: ${g}.`) : top.watch ? 'Baza nie podaje tej wartości.' : 'Sprawdź to na opakowaniu.') : top.k === 'ask' ? `W składzie nie ma ${g}. Decyduje etykieta.` : top.cell && top.value ? { warn: 'To dużo: ', mid: 'Średnio: ', yes: 'To mało: ' }[top.k] + `${top.value} w ${per}.` : top.k === 'yes' ? 'Nie ma tu nic, co przeszkadza.' : '');
+    const note = top.note || (top.k === 'no' ? (any ? (alien ? `Skład nie jest po polsku. Zaznaczone słowo oznacza: ${low(top.t)}.` : '') : top.kat ? `W tekście składu tego nie widać, ale to ${top.kat}.` : alien ? `Baza zaznacza alergen: ${low(top.t)}. Skład nie jest po polsku i nie umiemy wskazać tego słowa.` : `Baza zaznacza alergen: ${low(top.t)}. W tekście składu go nie widać.`) : top.k === 'trace' ? (any ? 'Tak podaje producent.' : `Baza zaznacza możliwe ślady: ${low(top.t)}.`) : top.k === 'unk' ? (top.al ? (st === 'foreign' ? `Skład nie jest po polsku. Nie znaleźliśmy w nim ${g}, ale nie mamy pewności. Sprawdź polską etykietę.` : st === 'cut' ? `Skład w bazie jest urwany. Poszukaj na opakowaniu: ${g}.` : `Poszukaj na opakowaniu: ${g}.`) : top.watch ? 'Baza nie podaje tej wartości.' : 'Sprawdź to na opakowaniu.') : top.k === 'ask' ? `W składzie nie ma ${g}. Decyduje etykieta.` : top.cell && top.value ? { warn: 'To dużo: ', mid: 'Średnio: ', yes: 'To mało: ' }[top.k] + `${top.value} w ${per}.` : top.k === 'yes' ? 'Nie ma tu nic, co przeszkadza.' : '');
     const nm = p.nutriments || {}, f = v => v == null ? 'brak' : String(Math.round(v * 10) / 10).replace('.', ',') + ' g', trs = uniq((p.traces || []).map(x => low(ALLERGENS[x] || String(x).replace(/^[a-z]{2}:/, '').replace(/-/g, ' '))));
     const wp = top.k === 'warn' || top.k === 'mid' || top.k === 'yes', cell = (k, v, on) => `<div${on ? ` class="on-${top.k}"` : ''}><span>${k}</span><b>${esc(v)}</b></div>`;
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
@@ -483,14 +489,14 @@
     const code = cur.prod.code, err = A.ERR_TEXT[cur.reason], names = A.activeRows().map(r => r.id === 'me' ? 'Ciebie' : A.nameGen(r.name) || r.name);
     if (cur.nOld) return false;
     if (err) {
-      put('e|' + code + cur.reason, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div>${SCAN}</div><h1 class="n-big">${esc(err[0])}</h1><p class="n-lead">${esc(err[1])}</p><div class="n-foot"><button class="n-btn" type="button" data-act="retry" data-code="${esc(code)}">Spróbuj ponownie</button>${btn('type', 'Wpisz skład ręcznie', true)}</div>`);
+      put('e|' + code + cur.reason, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div></div><h1 class="n-big">${esc(err[0])}</h1><p class="n-lead">${esc(err[1])}</p><div class="n-foot"><button class="n-btn" type="button" data-act="retry" data-code="${esc(code)}">Spróbuj ponownie</button>${foot2(btn('type', 'Wpisz skład', true))}</div>`);
       return true;
     }
-    put('x|' + code, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div>${SCAN}</div><h1 class="n-big">Nie znamy tego produktu</h1>
+    put('x|' + code, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div></div><h1 class="n-big">Nie znamy tego produktu</h1>
       ${validBarcode(code) ? '' : '<p class="n-lead">Cyfry kodu się nie zgadzają, pewnie jedna jest błędna. Zeskanuj jeszcze raz.</p>'}
       <div class="nt nt-ghost"><span class="nt-t"><b>Skład jest na opakowaniu</b><span>Pokaż go nam, a odpowiemy dla ${esc(and(names))}. Zdjęcie zostaje w telefonie.</span></span>${sym('unk')}</div>
       <div class="n-menu"><button type="button" data-n="old"><span><b>Dodaj go do bazy</b><small>dla innych, tylko jeśli chcesz</small></span>${ic(GO)}</button></div>
-      <div class="n-foot">${fileBtn('Zrób zdjęcie składu')}${btn('type', 'Wpisz skład ręcznie', true)}</div>`);
+      <div class="n-foot">${fileBtn('Zrób zdjęcie składu')}${foot2(btn('type', 'Wpisz skład', true))}</div>`);
     return true;
   };
 

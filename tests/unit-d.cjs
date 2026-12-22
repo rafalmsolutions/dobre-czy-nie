@@ -228,6 +228,15 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
 { const q = v => P({ quantity: v }).quantity;
   ok(q('400 g e') === '400 g' && q('400 g ℮') === '400 g' && q('℮ 750 ml') === '750 ml' && q('1 l e') === '1 l', 'gramatura bez ℮/„e” (' + [q('400 g e'), q('400 g ℮'), q('℮ 750 ml'), q('1 l e')].join(' | ') + ')');
   ok(q('2 x 125 g') === '2 x 125 g' && q('500 g') === '500 g' && q('') === '' && q(undefined) === '', 'zwykła gramatura bez zmian'); }
+// 3.0.40: twaróg z angielskim składem w polskim polu i bez zaznaczonego alergenu nigdy nie jest „bez mleka”.
+{ const cat = ['en:dairies', 'en:cheeses', 'en:yogurts'], r = (o, p) => { const x = P(Object.assign({ nutriscore_grade: 'a', nova_group: 1 }, o)); return D.matchProfile(x, D.analyze(x), p); }, A0 = { allergens: ['milk'] };
+  ok(r({ ingredients_text_pl: '', ing_ok: 1, categories_hierarchy: cat }, A0).status === 'fail', 'kopia: nabiał bez zaznaczonego alergenu → jest mleko');
+  ok(r({ ingredients_text_pl: 'Pasteurised Skimmed Milk, Lactic Acid Bacteria Culture' }, A0).status === 'fail', 'angielski skład w polskim polu → jest mleko');
+  ok(r({ ingredients_text_pl: '', categories_hierarchy: cat, labels_tags: ['en:vegetarian'] }, A0).status === 'fail', 'ser „wegetariański” → jest mleko');
+  ok(r({ ingredients_text_pl: '', categories_hierarchy: ['en:yogurts', 'en:plant-based-foods'] }, A0).status !== 'fail', 'jogurt roślinny: sama kategoria nie wystarcza');
+  ok(r({ ingredients_text_pl: '', categories_hierarchy: ['en:eggs'] }, { allergens: ['eggs'] }).status === 'fail' && r({ ingredients_text_pl: '', categories_hierarchy: ['en:fishes'] }, { allergens: ['fish'] }).status === 'fail' && r({ ingredients_text_pl: '', categories_hierarchy: ['en:seafood'] }, { allergens: ['fish'] }).status !== 'fail', 'jajka i ryby po kategorii');
+  ok(D.rankForUser([P({ ingredients_text_pl: '', ing_ok: 1, categories_hierarchy: cat, nutriscore_grade: 'a', nova_group: 1 })], A0).length === 0, 'twaróg nie trafia do poleceń'); }
+
 // 3.0.39: alergen nazwany w obcym języku liczy się jako obecny; brak nazwy nic nie znaczy.
 { const st = (k, s, g) => { const p = P({ ingredients_text_pl: '', ingredients_text: s }), r = D.matchProfile(p, D.analyze(p), { [g || 'allergens']: [k] }); return r.fails.length ? 'fail' : r.traces.length ? 'trace' : r.unknowns.length ? 'unk' : 'ok'; };
   const NUT = 'sugar, palm oil, HAZELNUTS (13%), skimmed MILK powder (8.7%), low-fat cocoa (7.4%), emulsifiers: lecithins (SOYA), vanillin.';

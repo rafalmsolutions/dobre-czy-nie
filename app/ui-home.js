@@ -216,7 +216,7 @@
       if (!p || !A.groupMatch) return h;
       try { const g = A.groupMatch(p, analyze(p)); return Object.assign({}, h, { pct: g.pct, level: g.level, glab: g.n > 1 ? g.label : '', ask: !!g.ask, tr: g.traces || g.status === 'traces', live: true, pre: !!(A.dataGaps && A.dataGaps(p).length) }); } catch (e) { return h; }
     });
-    const altOld = a => A.allergicNow && A.allergicNow() && a.ask === undefined; // 3.0.35: zamiennik zapamiętany przed poprawką alergii
+    const altOld = a => A.allergicNow && A.allergicNow() && a.v !== 1; // 3.0.40: przy alergii tylko zamiennik sprawdzony na pełnych danych
     const swap = hist0.find(h => h.alt && !altOld(h.alt) && h.pct != null && h.pct < 50 && !Shelf.hasCode(A.shelves, h.alt.code));
     const fam = !!(A.family && A.family.length), fresh = !hist0.length;
     const wk = A.weekCard();
@@ -338,6 +338,17 @@
   A.withDetail = withDetail;
   A.detailCached = code => DET.get(code) || null;
   A.loadDetails = codes => loadDetails(codes);
+  /* 3.0.40: zamiennik polecamy dopiero po sprawdzeniu na pełnych danych (ze składem). Kopia kategorii nie ma tekstu składu, więc twaróg
+     bez zaznaczonego alergenu wyglądał na produkt bez mleka. pick(lista) wybiera najlepszy; bez pełnych danych nie polecamy niczego. */
+  A.sureAlt = async (list, pick) => {
+    const tops = []; let l = list;
+    while (tops.length < 12) { const a = pick(l); if (!a) break; tops.push(a.pr.code); l = l.filter(x => x.code !== a.pr.code); }
+    if (!tops.length) return null;
+    await loadDetails(tops);
+    return pick(list.filter(x => tops.includes(x.code) && DET.get(x.code)).map(withDetail));
+  };
+  /* Czy ktoś z kupujących ma wykluczenia (wtedy zamienniki tylko sprawdzone). */
+  A.strictAlts = () => (A.activeRows ? A.activeRows() : [{ p: A.profile }]).some(r => { const p = cleanProfile(r.p); return p.allergens.length + p.diet.length + p.avoid.length + p.custom.length > 0; });
   // Wczytuje pełne dane podanych produktów (najpierw z telefonu, potem przez pośrednika). Zwraca true, gdy mamy wszystkie.
   const detInflight = new Map(); // kod → trwające pobieranie (dwa wywołania naraz nie pobierają dwa razy)
   async function loadDetails(codes) {

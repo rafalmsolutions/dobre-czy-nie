@@ -159,6 +159,14 @@ t('skład: pełny po polsku', ing() == 1)
 t('skład: brak stanu albo do uzupełnienia', ing(states_tags=[]) is None and ing(states_tags=['en:ingredients-to-be-completed']) is None)
 t('skład: sam alergen bez składu', ing(ingredients_tags=[], allergens_tags=['en:milk']) is None)
 t('skład: tylko w obcym języku', ing(lang='de') is None and ing(lang='de', ingredients_tags=['en:flour', 'pl:mieszanka-ziol']) == 1)
+t('skład: angielski tekst w polskim polu', ing(ingredients_tags=['pl:Pasteurised Skimmed Milk', 'pl:Lactic Acid Bacteria Culture']) is None)
+# 3.0.40: alergeny z listy składników.
+al = lambda *tags_, **k: B.compact({**OK, 'ingredients_tags': list(tags_), **k})[0].get('allergens_tags') or []
+t('alergeny ze składników: twaróg 5900120070066', al('pl:Pasteurised Skimmed Milk', 'pl:Lactic Acid Bacteria Culture') == ['en:milk'])
+for tags_, want in [(['en:skimmed-milk'], ['en:milk']), (['pl:maslo-ekstra'], ['en:milk']), (['pl:ser-twarogowy'], ['en:milk']), (['en:oat-flakes', 'en:oat'], ['en:gluten']), (['en:wheat-flour'], ['en:gluten']), (['en:hazelnut'], ['en:nuts']), (['en:peanut-butter'], ['en:peanuts']), (['en:soya-lecithin'], ['en:soybeans']), (['pl:żółtko-w-proszku'], ['en:eggs']),
+                    (['en:coconut-milk'], []), (['en:cocoa-butter', 'pl:maslo-kakaowe'], []), (['en:buckwheat'], []), (['en:nutmeg', 'en:coconut', 'en:pine-nut'], []), (['pl:bez-glutenu'], []), (['en:eggplant'], []), (['en:maltodextrin'], []), (['en:lactic-ferments', 'pl:kwas-mlekowy'], []), (['en:butternut-squash'], [])]:
+    t('alergeny ze składników: ' + ', '.join(tags_), al(*tags_) == want, al(*tags_))
+t('alergeny ze składników: nie kasują zaznaczonych', al('en:milk', allergens_tags=['en:soybeans', 'en:milk']) == ['en:soybeans', 'en:milk'])
 t('skład: nowa nazwa pola stanów', ing(states_tags=None, states=['en:ingredients-completed']) == 1)
 t('meta: liczby składów', 0 < meta['ingOk'] < meta['products'] and meta['allergensNoIng'] == meta['products'] - meta['ingOk'], (meta.get('ingOk'), meta.get('allergensNoIng')))
 # Pusta wyszukiwarka nie może opublikować pustej kopii.
