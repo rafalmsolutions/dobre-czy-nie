@@ -50,7 +50,8 @@
   const howHtml = `<details class="ob-how"><summary>Jak liczymy dopasowanie?</summary><ol>
       <li>Zaczynamy od oceny składu produktu, takiej samej dla wszystkich.</li>
       <li>Każda rzecz, której ktoś pilnuje, dodaje albo odejmuje punkty. Zawsze pokażemy ile i dlaczego.</li>
-      <li>Jeśli produkt zawiera coś, czego ktoś nie je, oznaczymy go „Nie pasuje”.</li></ol></details>`;
+      <li>Jeśli produkt zawiera coś, czego ktoś nie je, oznaczymy go „Nie pasuje”.</li>
+      <li>Przy alergii nigdy nie piszemy „pasuje”. Gdy nic nie widać w składzie, prosimy o sprawdzenie etykiety. Gdy składu brakuje, piszemy „nie wiemy”.</li></ol></details>`;
   const later = '<p class="ob-later">Wszystko to możesz zmienić później w <b>Profilu</b>.</p>';
   function renderStart() {
     const el = A.$('scr-start'), n = total(), last = step === n;
@@ -188,7 +189,7 @@
   /* ---------- Dla Ciebie ---------- */
   // Czy osoba ustawiła coś, co zmienia ocenę (cel inny niż „Po prostu zdrowiej” albo ograniczenie)?
   A.hasProfile = () => A.profile.watch.length > 0 || ['allergens', 'diet', 'avoid', 'custom'].some(g => A.profile[g].length);
-  A.pctClass = lvl => ({ great: 'great', good: 'good', poor: 'poor', bad: 'bad' }[lvl] || 'unknown');
+  A.pctClass = lvl => ({ great: 'great', good: 'good', poor: 'poor', bad: 'bad', ask: 'ask' }[lvl] || 'unknown');
   A.profileChips = (p = A.profile) => {
     const out = [];
     p.watch.forEach(k => { const w = WATCH.find(x => x.key === k); if (w) out.push(`<span class="chip d-chip">${A.dIcon(w.icon, 16)}${esc(w.label)}</span>`); });
@@ -213,9 +214,10 @@
     const hist = hist0.map(h => {
       const p = (pcache[h.code] && pcache[h.code].p) || (A.detailCached && A.detailCached(h.code));
       if (!p || !A.groupMatch) return h;
-      try { const g = A.groupMatch(p, analyze(p)); return Object.assign({}, h, { pct: g.pct, level: g.level, glab: g.n > 1 ? g.label : '', pre: !!(A.dataGaps && A.dataGaps(p).length) }); } catch (e) { return h; }
+      try { const g = A.groupMatch(p, analyze(p)); return Object.assign({}, h, { pct: g.pct, level: g.level, glab: g.n > 1 ? g.label : '', ask: !!g.ask, tr: g.traces || g.status === 'traces', live: true, pre: !!(A.dataGaps && A.dataGaps(p).length) }); } catch (e) { return h; }
     });
-    const swap = hist0.find(h => h.alt && h.pct != null && h.pct < 50 && !Shelf.hasCode(A.shelves, h.alt.code));
+    const altOld = a => A.allergicNow && A.allergicNow() && a.ask === undefined; // 3.0.35: zamiennik zapamiętany przed poprawką alergii
+    const swap = hist0.find(h => h.alt && !altOld(h.alt) && h.pct != null && h.pct < 50 && !Shelf.hasCode(A.shelves, h.alt.code));
     const fam = !!(A.family && A.family.length), fresh = !hist0.length;
     const wk = A.weekCard();
     /* Krótko, czego ktoś pilnuje: „✕ gluten · białko”. Szczegóły są w Profilu. */
@@ -237,15 +239,19 @@
     const todo = sh ? sh.items.filter(i => !i.checked).length : 0, inCart = sh ? sh.items.length - todo : 0;
     const listCard = sh ? `<a class="list-card" href="#/polki"><svg aria-hidden="true"><use href="#i-shelf"/></svg><span class="grow"><b>${esc(sh.name)}</b><span>${sh.items.length ? `${todo} do kupienia${inCart ? ' · ' + inCart + ' w koszyku' : ''}` : 'Lista jest pusta'}</span></span><span class="lc-go">${sh.items.length ? 'Na zakupy' : 'Otwórz'}</span></a>` : '';
     /* Ostatnio sprawdzone: talerze w jednym rzędzie; nazwa zawsze na 2 linie, pod nią powód (komu nie pasuje) i wynik – wszystko na równej wysokości. */
+    // 3.0.35: stary wpis bez danych produktu (liczony przed poprawką) przy alergii: nie „pasuje”, tylko „sprawdź etykietę”.
+    const allergicNow = A.allergicNow ? A.allergicNow() : false, isAsk = h => h.kind !== 'cosmetic' && (h.ask || (allergicNow && !h.live && (h.pct ?? 0) >= 50));
     const why = h => {
-      if (h.pct == null) return ['unk', 'brak wyniku'];
+      if (isAsk(h)) return ['ask', 'sprawdź etykietę'];
+      if (h.tr) return ['mid', 'może zawierać…'];
+      if (h.pct == null) return ['unk', h.live && allergicNow ? 'nie wiemy' : 'brak wyniku'];
       if (h.pre) return ['mid', 'wynik wstępny'];
       if (h.glab && A.famOn()) { const g = h.glab; return [/^Nie dla/.test(g) ? 'bad' : /^Uwaga/.test(g) ? 'mid' : /^Pasuje/.test(g) ? 'ok' : h.pct >= 70 ? 'ok' : h.pct >= 40 ? 'mid' : 'bad', g.replace(/^./, c => c.toLowerCase()).replace(/^nie dla: /, 'nie dla: ')]; }
       return [h.pct >= 70 ? 'ok' : h.pct >= 40 ? 'mid' : 'bad', A.hasProfile() ? (h.pct >= 70 ? 'pasuje do Ciebie' : h.pct >= 40 ? 'z umiarem' : 'słabo pasuje') : grade(h.pct).label.toLowerCase()];
     };
     const histHtml = hist.length ? `<section class="stack" aria-labelledby="hHist"><div class="sec-head"><h2 id="hHist">Ostatnio sprawdzone</h2><button class="linkbtn small" type="button" data-act="clear-history">Wyczyść</button></div>
         <div class="recent">${hist.slice(0, 8).map(h => { const ci = h.kind === 'cosmetic' ? '' : A.catImg(A.catKeyOf(h.categories) || A.catKeyByName(h.name)); const [t, w] = why(h);
-          return `<a class="rc" href="#/p/${esc(h.code)}"><span class="rc-plate${A.profile.noScores ? '' : A.ringStyle(h.pct)}">${h.image ? `<img src="${esc(h.image)}" alt="" loading="lazy">` : ci ? `<img class="dish" src="${ci}" alt="" loading="lazy">` : art('dept_other', 40)}</span><span class="rc-nm">${esc(h.name)}</span>${A.profile.noScores ? '' : `<span class="rc-why" data-t="${t}">${esc(w)}</span>${h.pct != null ? `<span class="pct"${A.pctStyle(h.pct)}>${h.pct}%</span>` : '<span class="pct none">–</span>'}`}</a>`; }).join('')}</div></section>` : '';
+          return `<a class="rc" href="#/p/${esc(h.code)}"><span class="rc-plate${A.profile.noScores ? '' : A.ringStyle(h.pct, isAsk(h))}">${h.image ? `<img src="${esc(h.image)}" alt="" loading="lazy">` : ci ? `<img class="dish" src="${ci}" alt="" loading="lazy">` : art('dept_other', 40)}</span><span class="rc-nm">${esc(h.name)}</span>${A.profile.noScores ? '' : `<span class="rc-why" data-t="${t}">${esc(w)}</span>${isAsk(h) ? `<span class="pct ask">${A.askIcon(16)}</span>` : h.pct != null ? `<span class="pct"${A.pctStyle(h.pct, isAsk(h))}>${h.pct}%</span>` : '<span class="pct none">–</span>'}`}</a>`; }).join('')}</div></section>` : '';
     A.$('scr-home').innerHTML = `<div class="wrap">
       <div class="d-head"><span class="d-word"><svg width="28" height="28" aria-hidden="true"><use href="#i-lupka"/></svg><b>lupka</b></span>${A.hudPill()}</div>
       ${fresh ? `<div class="d-scanhero"><span class="d-arc d-arc-home" aria-hidden="true"></span>
@@ -260,7 +266,7 @@
         <div class="card stack" id="swapCard">
           <a class="swap-row" href="#/p/${swap.code}" style="text-decoration:none;color:inherit"><span class="swap-thumb">${swap.image ? `<img src="${esc(swap.image)}" alt="">` : art('prod_cup_berry', 50)}<span class="pct ${A.pctClass(swap.level)}"${A.pctStyle(swap.pct)}>${swap.pct}${A.hasProfile() ? '%' : ''}</span></span><span class="grow"><b style="display:block">${esc(swap.name)}</b><span class="small" style="${A.pctText(swap.pct) || 'color:var(--poor)'};font-weight:700">${A.hasProfile() ? 'Słabe dopasowanie do Ciebie' : esc(grade(swap.pct).label)}</span></span></a>
           <div class="row small muted" style="padding-left:20px;font-weight:700"><svg width="18" height="18" style="color:var(--green)"><use href="#i-back" transform="rotate(-90 12 12)"/></svg>ta sama kategoria</div>
-          <a class="swap-row" href="#/p/${esc(swap.alt.code)}" style="text-decoration:none;color:inherit"><span class="swap-thumb">${swap.alt.image ? `<img src="${esc(swap.alt.image)}" alt="">` : art('prod_cup', 50)}${swap.alt.pct != null ? `<span class="pct ${A.pctClass(swap.alt.level)}"${A.pctStyle(swap.alt.pct)}>${swap.alt.pct}%</span>` : ''}</span><span class="grow"><b style="display:block">${esc(swap.alt.name)}</b><span class="small" style="${A.pctText(swap.alt.pct) || 'color:var(--great)'};font-weight:700">${esc(swap.alt.label || 'Lepszy wybór')}</span></span></a>
+          <a class="swap-row" href="#/p/${esc(swap.alt.code)}" style="text-decoration:none;color:inherit"><span class="swap-thumb">${swap.alt.image ? `<img src="${esc(swap.alt.image)}" alt="">` : art('prod_cup', 50)}${swap.alt.pct != null ? `<span class="pct ${A.pctClass(swap.alt.level)}"${A.pctStyle(swap.alt.pct, swap.alt.ask)}>${swap.alt.pct}%</span>` : ''}</span><span class="grow"><b style="display:block">${esc(swap.alt.name)}</b><span class="small" style="${A.pctText(swap.alt.pct, swap.alt.ask) || 'color:var(--great)'};font-weight:700">${esc(swap.alt.label || 'Lepszy wybór')}</span></span></a>
           <button class="btn btn-green btn-block" type="button" data-act="swap" data-from="${esc(swap.code)}">Zamień i dodaj do listy${A.pt(' (+15 pkt)')}</button></div></section>` : ''}
       <section class="stack" aria-labelledby="hBest"><div class="sec-head"><h2 id="hBest">${fam && A.famOn() ? 'Najlepsze dla Was' : A.hasProfile() ? 'Najlepsze dla Ciebie' : 'Najlepsze w sklepie'}</h2><a href="#/najlepsze">Wszystkie</a></div>
         <div class="tiles t3">${HOME_TILES.map(t => `<a class="tile" href="#/lista/${t.cat}"><img class="d-tile-img" src="${A.catImg(t.cat)}" alt="" width="72" height="72"><b>${esc(t.label)}</b></a>`).join('')}</div></section>
@@ -299,7 +305,7 @@
     const sel = A.store.get('shopStore', null);
     renderList(cat, sel === 'all' || STORES.some(s => s.key === sel) || /^x:[a-z0-9]{2,40}$/.test(sel || '') ? sel : null); // null: wybierz sam (Twój sklep albo wszystkie)
   });
-  const itemHtml = x => { const img = A.safeImg(x.pr.image); const st = x.pr.stores.slice(0, 2).map(A.storeName).join(', '); return `<div class="item cat-item" style="cursor:default"><a href="#/p/${esc(x.pr.code)}" class="row grow" style="text-decoration:none;color:inherit;min-width:0">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}<span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.pm.pct != null && A.dataGaps(x.pr).length ? A.preLabel(x.pm.label) : x.pm.label].filter(Boolean).join(' · '))}</span>${st ? `<span class="t2">Sklep: ${esc(st)}</span>` : ''}</span><span class="pct ${A.pctClass(x.pm.level)} alt-score"${A.pctStyle(x.pm.pct)}>${x.pm.pct == null ? '–' : x.pm.pct + '%'}</span></a><span class="ci-acts">${A.cmpBtnHtml ? A.cmpBtnHtml(x.pr.code, x.pr.name) : ''}<button class="btn btn-white iconbtn" type="button" data-act="shelf-add-code" data-code="${esc(x.pr.code)}" aria-label="Dodaj ${esc(x.pr.name)} do listy zakupów"${Shelf.hasCode(A.shelves, x.pr.code) ? ' disabled' : ''}><svg><use href="#i-${Shelf.hasCode(A.shelves, x.pr.code) ? 'check' : 'plus'}"/></svg></button></span></div>`; };
+  const itemHtml = x => { const img = A.safeImg(x.pr.image); const st = x.pr.stores.slice(0, 2).map(A.storeName).join(', '); return `<div class="item cat-item" style="cursor:default"><a href="#/p/${esc(x.pr.code)}" class="row grow" style="text-decoration:none;color:inherit;min-width:0">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}<span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.pm.pct != null && !x.pm.ask && A.dataGaps(x.pr).length ? A.preLabel(x.pm.label) : x.pm.label].filter(Boolean).join(' · '))}</span>${st ? `<span class="t2">Sklep: ${esc(st)}</span>` : ''}</span><span class="pct ${A.pctClass(x.pm.level)} alt-score"${A.pctStyle(x.pm.pct, x.pm.ask)}>${x.pm.pct == null ? '–' : x.pm.pct + '%'}</span></a><span class="ci-acts">${A.cmpBtnHtml ? A.cmpBtnHtml(x.pr.code, x.pr.name) : ''}<button class="btn btn-white iconbtn" type="button" data-act="shelf-add-code" data-code="${esc(x.pr.code)}" aria-label="Dodaj ${esc(x.pr.name)} do listy zakupów"${Shelf.hasCode(A.shelves, x.pr.code) ? ' disabled' : ''}><svg><use href="#i-${Shelf.hasCode(A.shelves, x.pr.code) ? 'check' : 'plus'}"/></svg></button></span></div>`; };
   A.storeName = raw => { const k = A.storeKeyOf(raw); return k && !k.startsWith('x:') ? A.storeLabel(k) : String(raw).charAt(0).toUpperCase() + String(raw).slice(1); };
   /* Dla kogo liczymy listę: 'me' (Ty), id domownika albo 'all' (cała rodzina = wynik najsłabszej osoby). Bez domowników zawsze 'me'. */
   const listWho = () => {

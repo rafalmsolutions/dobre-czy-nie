@@ -154,6 +154,16 @@ def tags(v, n=40):
     return [x for x in v if isinstance(x, str)][:n] if isinstance(v, list) else []
 
 
+def ingredients_ok(h, ing):
+    """3.0.35: czy baza ma pełny skład po polsku. Kopia nie zawiera tekstu składu, a aplikacja musi wiedzieć, czy brak alergenu
+    na liście coś znaczy (jest skład i go nie ma), czy to po prostu brak danych. Skład w innym języku się nie liczy: tak samo ocenia
+    go aplikacja (ingredientsReadable w app/core.js). Tagi „pl:…” to składniki z polskiego tekstu, których baza nie rozpoznała."""
+    st = tags(pick(h, 'states_tags', 'states'), 80)
+    if 'en:ingredients-completed' not in st or not (ing or h.get('ingredients_n')):
+        return False
+    return text(h.get('lang'), 5) == 'pl' or any(t.startswith('pl:') for t in ing)
+
+
 def compact(h):
     """Tylko pola, których używa aplikacja, w kształcie jak w API Open Food Facts."""
     code = str(h.get('code') or '')
@@ -187,6 +197,7 @@ def compact(h):
         'allergens_tags': tags(pick(h, 'allergens_tags', 'allergens')), 'traces_tags': tags(pick(h, 'traces_tags', 'traces')),
         'ingredients_analysis_tags': tags(pick(h, 'ingredients_analysis_tags', 'ingredients_analysis')),
         'labels_tags': tags(pick(h, 'labels_tags', 'labels')),
+        'ing_ok': 1 if ingredients_ok(h, ing) else '',
         'nutriments': nut, 'categories_hierarchy': [t for t in tags(pick(h, 'categories_tags', 'categories'), 60) if TAG_RE.match(t)],
         # Nazwy kategorii po ludzku (tekst). W nowej wyszukiwarce „categories” to lista tagów – wtedy pomijamy.
         'categories': text(h.get('categories'), 300) if isinstance(h.get('categories'), str) else '',
@@ -424,8 +435,12 @@ def build(products, pop, out, built=None, log=print, prev_hist=None):
     log(f'Sklepy: {len(stores)} nazw z produktów.')
     meta = {'built': built, 'country': COUNTRY,
             'products': len(products), 'categories': written, 'source': 'Open Food Facts (ODbL)',
-            'scanTiers': scan_tiers(pop)}
+            'scanTiers': scan_tiers(pop),
+            # 3.0.35: ile produktów ma pełny skład po polsku, a ile ma tylko zaznaczone alergeny (przy alergii: „nie wiemy”).
+            'ingOk': sum(1 for p in products.values() if p.get('ing_ok')),
+            'allergensNoIng': sum(1 for p in products.values() if p.get('allergens_tags') and not p.get('ing_ok'))}
     write_json(os.path.join(out, 'meta.json'), meta)
+    log(f'Pełny skład po polsku: {meta["ingOk"]}; alergeny bez składu: {meta["allergensNoIng"]}.')
     log(f'Zapisano: {len(products)} produktów w {len(shards)} plikach, {written} kategorii.')
     return meta
 

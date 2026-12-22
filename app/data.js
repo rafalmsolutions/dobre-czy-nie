@@ -266,20 +266,20 @@ const EXAMPLES = [
 /* Profil „czego unikam”. Słowa są porównywane bez polskich znaków (np. „mąka” = „maka”). */
 const PROFILE_OPTIONS = {
   allergens: [
-    { key: 'gluten', label: 'Gluten', tags: ['en:gluten'], words: ['pszen', 'zyto', 'zytni', 'jeczmien', 'owies', 'owsian', 'orkisz', 'gluten', 'kamut', 'semolin'] },
-    { key: 'milk', label: 'Mleko', hint: 'alergia: także „może zawierać”', tags: ['en:milk'], words: ['mleko', 'mleka', 'mleczn', 'laktoz', 'serwatk', 'kazein', 'smietan', 'jogurt', 'twarog', 'ser ', 'sery'] },
-    { key: 'eggs', label: 'Jaja', tags: ['en:eggs'], words: ['jaja', 'jajk', 'jaj ', 'jajeczn', 'albumin'] },
-    { key: 'nuts', label: 'Orzechy', tags: ['en:nuts'], words: ['orzech', 'migdal', 'pistacj', 'nerkowc', 'laskow', 'pekan', 'makadami'] },
-    { key: 'peanuts', label: 'Orzeszki ziemne', tags: ['en:peanuts'], words: ['orzeszki ziemne', 'orzeszkow ziemnych', 'arachid'] },
-    { key: 'soy', label: 'Soja', tags: ['en:soybeans'], words: ['soja', 'soi', 'sojow'] },
-    { key: 'sesame', label: 'Sezam', tags: ['en:sesame-seeds'], words: ['sezam'] },
-    { key: 'celery', label: 'Seler', tags: ['en:celery'], words: ['seler'] },
-    { key: 'mustard', label: 'Gorczyca', tags: ['en:mustard'], words: ['gorczyc', 'musztard'] },
-    { key: 'sulphites', label: 'Siarczyny', tags: ['en:sulphur-dioxide-and-sulphites'], words: ['siarczyn', 'dwutlenek siarki'], codes: ['E220', 'E221', 'E222', 'E223', 'E224', 'E226', 'E227', 'E228'] },
-    { key: 'fish', label: 'Ryby', tags: ['en:fish'], words: ['ryba', 'ryby', 'rybn', 'rybi', 'losos', 'tunczyk', 'dorsz', 'sledz', 'anchois', 'makrel'] },
-    { key: 'crustaceans', label: 'Skorupiaki', tags: ['en:crustaceans'], words: ['krewet', 'krab', 'homar', 'langust', 'skorupiak'] },
-    { key: 'molluscs', label: 'Mięczaki', tags: ['en:molluscs'], words: ['malz', 'ostryg', 'kalmar', 'osmiornic', 'mieczak'] },
-    { key: 'lupin', label: 'Łubin', tags: ['en:lupin'], words: ['lubin'] }
+    { key: 'gluten', label: 'Gluten', gen: 'glutenu', tags: ['en:gluten'], words: ['pszen', 'zyto', 'zytni', 'jeczmien', 'owies', 'owsian', 'orkisz', 'gluten', 'kamut', 'semolin'] },
+    { key: 'milk', label: 'Mleko', gen: 'mleka', hint: 'alergia: także „może zawierać”', tags: ['en:milk'], words: ['mleko', 'mleka', 'mleczn', 'laktoz', 'serwatk', 'kazein', 'smietan', 'jogurt', 'twarog', 'ser ', 'sery'] },
+    { key: 'eggs', label: 'Jaja', gen: 'jaj', tags: ['en:eggs'], words: ['jaja', 'jajk', 'jaj ', 'jajeczn', 'albumin'] },
+    { key: 'nuts', label: 'Orzechy', gen: 'orzechów', tags: ['en:nuts'], words: ['orzech', 'migdal', 'pistacj', 'nerkowc', 'laskow', 'pekan', 'makadami'] },
+    { key: 'peanuts', label: 'Orzeszki ziemne', gen: 'orzeszków ziemnych', tags: ['en:peanuts'], words: ['orzeszki ziemne', 'orzeszkow ziemnych', 'arachid'] },
+    { key: 'soy', label: 'Soja', gen: 'soi', tags: ['en:soybeans'], words: ['soja', 'soi', 'sojow'] },
+    { key: 'sesame', label: 'Sezam', gen: 'sezamu', tags: ['en:sesame-seeds'], words: ['sezam'] },
+    { key: 'celery', label: 'Seler', gen: 'selera', tags: ['en:celery'], words: ['seler'] },
+    { key: 'mustard', label: 'Gorczyca', gen: 'gorczycy', tags: ['en:mustard'], words: ['gorczyc', 'musztard'] },
+    { key: 'sulphites', label: 'Siarczyny', gen: 'siarczynów', tags: ['en:sulphur-dioxide-and-sulphites'], words: ['siarczyn', 'dwutlenek siarki'], codes: ['E220', 'E221', 'E222', 'E223', 'E224', 'E226', 'E227', 'E228'] },
+    { key: 'fish', label: 'Ryby', gen: 'ryb', tags: ['en:fish'], words: ['ryba', 'ryby', 'rybn', 'rybi', 'losos', 'tunczyk', 'dorsz', 'sledz', 'anchois', 'makrel'] },
+    { key: 'crustaceans', label: 'Skorupiaki', gen: 'skorupiaków', tags: ['en:crustaceans'], words: ['krewet', 'krab', 'homar', 'langust', 'skorupiak'] },
+    { key: 'molluscs', label: 'Mięczaki', gen: 'mięczaków', tags: ['en:molluscs'], words: ['malz', 'ostryg', 'kalmar', 'osmiornic', 'mieczak'] },
+    { key: 'lupin', label: 'Łubin', gen: 'łubinu', tags: ['en:lupin'], words: ['lubin'] }
   ],
   diet: [
     { key: 'vegan', label: 'Wegańska' },

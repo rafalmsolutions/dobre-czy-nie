@@ -1154,3 +1154,17 @@ div.ob-person{cursor:default}
 .inv-card .btn{gap:8px}
 .inv-pion{justify-self:start;font-size:.8rem;font-weight:800;color:#7A4E00;background:#FFF3D6;border-radius:20px;padding:6px 10px}
 .t-only{display:block;color:#7A4E00;background:#FFF8E6;border-radius:12px;padding:8px 10px}
+
+/* 3.0.35: alergia – „nie widać, sprawdź etykietę”: szaroniebieski znak etykiety, nigdy zieleń ani ✓ */
+.d-hero[data-level="ask"]{--arc:#D5DDE8}
+.d-badge.d-badge-ask{background:#D5DDE8;color:#1F2E44}
+.d-badge.d-badge-ask b{font-size:13px}
+.fam-ans[data-tone="ask"]{background:#E6EBF2;color:#1F2E44}
+.d-hero .fam-ans[data-tone="ask"] b{color:#1F2E44}
+.d-hero[data-level="ask"] .mlabel,.mlabel.lvl-ask{color:#1F2E44}
+.mlabel .ask-tr{display:block;margin-top:5px;font-size:13px;font-weight:600;line-height:1.35;color:var(--ink)}
+.pct.ask{background:#D5DDE8;color:#1F2E44}
+.fam-c[data-st="ask"]{--c:#33445C}
+.fam-pill .ask-ic{color:#1F2E44}
+.famchip[data-t="ask"],.si-txt .famchip[data-t="ask"],.rc-why[data-t="ask"]{color:#33445C}
+.fam-alt.ask{border-color:#8FA0B8}.fam-alt.ask small{color:#33445C}.fam-alt.ask .fam-alt-ok{background:#D5DDE8;color:#1F2E44}.fam-alt.ask .fam-alt-ok svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4}

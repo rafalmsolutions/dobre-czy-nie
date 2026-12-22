@@ -23,5 +23,5 @@ const CONFIG = {
   // odznakę „Pionier Lupki”. Po wydaniu publicznym ustaw datę wydania – karta i odznaki testów znikną same (zdobyte zostają).
   testPhaseUntil: '2027-03-31',
   testInviteUrl: 'https://lupka.app/testuj/',
-  appVersion: '3.0.34'
+  appVersion: '3.0.35'
 };

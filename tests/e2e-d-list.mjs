@@ -17,7 +17,7 @@ const DETAIL = {
 };
 let detailCalls = 0;
 await ctx.route(/workers\.dev\/category/, r => r.fulfill({ json: { ok: true, products: LIST } }));
-const full = code => DETAIL[code] || Object.assign({}, LIST.find(x => x.code === code), { product_name_pl: (LIST.find(x => x.code === code) || {}).product_name, ingredients_text_pl: 'mięso, sól' });
+const full = code => DETAIL[code] || Object.assign({}, LIST.find(x => x.code === code), { product_name_pl: (LIST.find(x => x.code === code) || {}).product_name, ingredients_text_pl: code === '5900000002002' ? 'mięso, orzechy, sól' : 'mięso, sól' });
 // Pełne dane dla listy: pośrednik /details (jedno zapytanie na kilka produktów).
 await ctx.route(/workers\.dev\/details/, r => {
   const codes = new URL(r.request().url()).searchParams.get('codes').split(','); detailCalls++;
@@ -33,7 +33,7 @@ await page.addInitScript(() => {
   if (sessionStorage.getItem('init')) return; sessionStorage.setItem('init', '1');
   localStorage.setItem('dcn-onboarded', 'true'); localStorage.setItem('dcn-settings', JSON.stringify({ guess: false }));
   localStorage.setItem('dcn-d-profile', JSON.stringify({ watch: ['salt'], avoid: ['alcohol'] }));
-  localStorage.setItem('dcn-d-family', JSON.stringify([{ id: 'f1', name: 'Kuba', p: { allergens: ['nuts'] } }]));
+  localStorage.setItem('dcn-d-family', JSON.stringify([{ id: 'f1', name: 'Kuba', p: { custom: ['orzechy'] } }]));
 });
 const rows = () => page.$$eval('#shopList .item', it => it.map(x => ({ name: x.querySelector('.t1').textContent, pct: (x.querySelector('.pct') || {}).textContent, t2: x.querySelector('.t2').textContent })));
 await page.goto('http://localhost:8790/app/index.html#/lista/en:prepared-meats'); await page.waitForTimeout(2500);
@@ -44,7 +44,7 @@ ok(await page.locator('#listDet').count() === 0, 'pełne dane wszystkich produkt
 ok(await page.locator('.list-who [data-who]').count() === 3, 'wybór osoby: Cała rodzina, Ty, Kuba (' + await page.locator('.list-who [data-who]').count() + ')');
 ok(await page.locator('.list-who [aria-pressed=true]').innerText() === 'Cała rodzina', 'domyślnie cała rodzina');
 let r = await rows();
-ok(!r.some(x => /orzech/i.test(x.name)), 'cała rodzina: bez produktu z orzechami (Kuba ma alergię)');
+ok(!r.some(x => /orzech/i.test(x.name)), 'cała rodzina: bez produktu z orzechami (Kuba ich nie je; alergie: e2e-d-alergia.mjs)');
 ok(r.some(x => /Szynka/.test(x.name) && /Pasuje (wszystkim|Wam obojgu)/.test(x.t2)), "cała rodzina: „Pasuje Wam obojgu” przy szynce");
 const gul = r.find(x => /Gulasz/.test(x.name));
 // Przełączanie osób wiele razy: zawsze te same listy, bez nowych pobrań, „Cała rodzina” ⊆ lista każdej osoby.

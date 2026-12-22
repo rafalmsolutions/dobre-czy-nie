@@ -158,6 +158,8 @@
   }
   // 3.0.18: zamiast „?” – „brak danych” i dla kogo ich brakuje (zasada bez zmian: znaczek = osoby, dla których kupujesz).
   const noDataBadge = forWhom => `<div class="d-badge d-badge-nd" data-level="unknown" role="img" aria-label="Brak danych ${esc(forWhom)}"><b>brak<br>danych</b><span>${esc(forWhom)}</span></div>`;
+  // 3.0.35: alergia i nic nie widać w składzie: zamiast procentu znak etykiety (ocena składu jest niżej, w „Dlaczego…”).
+  const askBadge = forWhom => `<div class="d-badge d-badge-nd d-badge-ask" data-level="ask" role="img" aria-label="Sprawdź etykietę ${esc(forWhom)}">${A.askIcon(26)}<b>etykieta</b><span>${esc(forWhom)}</span></div>`;
   function prodCard(p, pm) {
     const img = A.safeImg(p.image), key = A.prodCatKey(p), dish = A.catImg(key);
     const catLabel = key ? ((SHOP_CATEGORIES.find(c => c.key === key) || {}).label || '') : '';
@@ -167,7 +169,7 @@
     // Obręcz talerza pokazuje wynik (jak znak Lupki). Z domownikami: jeden wynik dla włączonych osób = najniższy (A.groupMatch),
     // ten sam co w kwadracie obok, w „Ostatnio sprawdzone” i na liście „Wszyscy”. Bez liczb w profilu: sama szara obręcz.
     const fam = pm && cur.fam ? cur.fam : null;
-    const ringPct = A.profile.noScores || !pm ? null : fam ? fam.gm.pct : pm.pct;
+    const ringPct = A.profile.noScores || !pm || (fam ? fam.tone === 'ask' || (fam.gm && fam.gm.ask) : pm.ask) ? null : fam ? fam.gm.pct : pm.pct;
     const ring = ringPct != null ? ` has-score" style="--sc:${A.scoreColor(ringPct)};--pdeg:${Math.max(4, Math.round(ringPct * 3.6))}deg` : '';
     const main = img ? `<button class="prod-img-btn d-plate${ring}" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"><img class="prod-img" src="${esc(img)}" alt="Zdjęcie produktu"></button>`
       : dish ? `<span class="d-dishwrap"><img class="d-dish" src="${esc(dish)}" alt="" width="480" height="480"></span>`
@@ -177,9 +179,9 @@
     const fv = pm && cur.fam ? cur.fam : null;
     const gaps = A.dataGaps(p, cur.snapshot);
     const gm = fv && fv.gm, gWho = fv ? (fv.n === 1 ? (fv.rows[0].id === 'me' ? 'dla Ciebie' : fv.rows[0].name) : fv.off.length ? fv.n + (fv.n < 5 ? ' osoby' : ' osób') : 'rodzina') : '';
-    const famBadge = gm ? (gm.pct != null ? `<div class="d-badge" data-level="${esc(gm.level)}"${A.pctStyle(gm.pct)} role="img" aria-label="Dopasowanie (${esc(gWho)}): ${gm.pct} procent${fv.n > 1 ? ', najniższy wynik: ' + esc(gm.who) : ''}"><b${gm.pct >= 100 ? ' class="p3"' : ''}>${gm.pct}%</b><span>${esc(gWho)}</span></div>`
+    const famBadge = gm ? (gm.ask ? askBadge(gWho) : gm.pct != null ? `<div class="d-badge" data-level="${esc(gm.level)}"${A.pctStyle(gm.pct)} role="img" aria-label="Dopasowanie (${esc(gWho)}): ${gm.pct} procent${fv.n > 1 ? ', najniższy wynik: ' + esc(gm.who) : ''}"><b${gm.pct >= 100 ? ' class="p3"' : ''}>${gm.pct}%</b><span>${esc(gWho)}</span></div>`
       : noDataBadge(gm.unk && gm.unk.length ? A.forWhomGen(gm.unk) : gWho)) : '';
-    const verdict = fv ? `<div class="d-verdict fam-verdict">${famBadge}${A.familyAnswerHtml(fv)}</div>` : pm ? `<div class="d-verdict">${pm.pct != null ? `<div class="d-badge" data-level="${esc(lvl)}"${A.pctStyle(pm.pct)} role="img" aria-label="${pm.personal ? 'Dopasowanie' : 'Ocena'} ${pm.pct} procent"><b${pm.pct >= 100 && pm.personal ? ' class="p3"' : ''}>${pm.pct}${pm.personal ? '%' : ''}</b><span>${pm.personal ? 'dla Ciebie' : 'na 100'}</span></div>` : noDataBadge('dla Ciebie')}<div class="mlabel lvl-${esc(pm.level)}" id="matchLabel">${esc(gaps.length && pm.pct != null ? 'Wstępnie: ' + pm.label.replace(/^./, c => c.toLowerCase()) : pm.label)}</div></div>` : '';
+    const verdict = fv ? `<div class="d-verdict fam-verdict">${famBadge}${A.familyAnswerHtml(fv)}</div>` : pm ? `<div class="d-verdict">${pm.ask ? askBadge('dla Ciebie') : pm.pct != null ? `<div class="d-badge" data-level="${esc(lvl)}"${A.pctStyle(pm.pct)} role="img" aria-label="${pm.personal ? 'Dopasowanie' : 'Ocena'} ${pm.pct} procent"><b${pm.pct >= 100 && pm.personal ? ' class="p3"' : ''}>${pm.pct}${pm.personal ? '%' : ''}</b><span>${pm.personal ? 'dla Ciebie' : 'na 100'}</span></div>` : noDataBadge('dla Ciebie')}<div class="mlabel lvl-${esc(pm.level)}" id="matchLabel">${esc(gaps.length && pm.pct != null && !pm.ask ? 'Wstępnie: ' + pm.label.replace(/^./, c => c.toLowerCase()) : pm.label)}${pm.ask && !(pm.match || {}).tracesKnown ? '<small class="ask-tr">O śladach producent mógł napisać na opakowaniu. W bazie nic o nich nie ma.</small>' : ''}</div></div>` : '';
     const gapHtml = gaps.length && pm && (pm.pct != null || fv) ? `<div class="d-gaps" role="note"><b>Wynik wstępny</b> Brakuje ${gaps.join(' i ')} produktu. Dopasowanie jest wstępne i może się zmienić po uzupełnieniu danych.</div>` : '';
     return `<div class="d-hero${fv ? ' has-fam' : ''}" data-level="${esc(fv ? fv.level : lvl)}"${ringPct != null ? ` style="--sc:${A.scoreColor(ringPct)}"` : ''}><span class="d-arc" aria-hidden="true"></span>
       <div class="d-hmain">${main}</div>
@@ -195,7 +197,7 @@
     return `<ul class="bill" aria-label="Jak policzyliśmy dopasowanie">
       ${pm.base != null ? `<li class="bill-row base"><span class="bill-ic">${A.dIcon('healthy', 18)}</span><span class="grow"><b>Ocena składu</b><small>${noIngr ? 'w bazie brakuje składu' : 'taka sama dla wszystkich'}</small></span><span class="bill-pts">${noIngr ? 'brak danych' : pm.base}</span></li>` : ''}
       ${watch.map(line).join('')}${excl.map(line).join('')}
-      <li class="bill-sum"><span class="grow">${who ? 'Dla: ' + esc(who) : 'Dla Ciebie'}</span><b>${pm.pct == null ? '–' : pm.pct + '%'}</b></li></ul>
+      <li class="bill-sum"><span class="grow">${pm.ask ? 'Poza alergią' : who ? 'Dla: ' + esc(who) : 'Dla Ciebie'}</span><b>${pm.pct == null ? '–' : pm.pct + '%'}</b></li></ul>
       ${fail ? '<p class="small bill-note">Zawiera coś, czego nie jesz, więc dopasowanie wynosi najwyżej 10%.</p>' : pm.capped && pm.capBy ? `<p class="small bill-note">Najwyżej ${pm.cap}% (${esc(pm.capBy)}).</p>` : pm.pct === 12 && pm.base != null && pm.base + pm.sum < 12 ? '<p class="small bill-note">Najmniej 12%: niżej są tylko produkty z czymś, czego nie jesz.</p>' : ''}
       <a class="small" href="#/profil">Zmień, czego pilnujesz</a>`;
   }
@@ -237,7 +239,7 @@
     const ringColor = { great: '#2E9A3E', good: '#7CBF3A', poor: '#F0B021', bad: '#D9412B' }[lvl] || '#C9CFD6';
     parts.push('<div class="d-side">');
     if (A.cmpSuggestHtml && !cur.local) parts.push(A.cmpSuggestHtml(prod));
-    if (cur.fam && cur.fam.tone !== 'ok') parts.push(`<div id="famAlt">${cur.famAltHtml || ''}</div>`);
+    if (cur.fam && !['ok', 'ask'].includes(cur.fam.tone)) parts.push(`<div id="famAlt">${cur.famAltHtml || ''}</div>`);
     const fp = cur.fam ? cur.fam.focus : null, other = fp && fp.id !== 'me';
     const bpm = other ? fp.pm : pm;
     parts.push(`<div class="panel stack${bpm.personal ? '' : ' general'}" id="matchBox">
@@ -277,7 +279,7 @@
   }
   function wrongHint() {
     const r = cur.pm.rows.find(x => x.kind === (cur.pm.good ? 'good' : 'bad'));
-    if (r) return (cur.pm.good ? 'Pasuje, bo: ' : 'Nie bardzo, bo: ') + r.title.toLowerCase() + (r.word ? ' – ' + r.word : '') + (r.value ? ' (' + r.value + ')' : '') + '.';
+    if (r) return (cur.pm.good ? (cur.pm.ask ? 'Dobry skład, bo: ' : 'Pasuje, bo: ') : 'Nie bardzo, bo: ') + r.title.toLowerCase() + (r.word ? ' – ' + r.word : '') + (r.value ? ' (' + r.value + ')' : '') + '.';
     return cur.pm.good ? 'Ten produkt wypada dobrze w ocenie składu.' : 'Ten produkt wypada słabiej w ocenie składu.';
   }
 
@@ -441,15 +443,15 @@
         .sort((a, b) => !!b.my - !!a.my); // najpierw z Twoich sklepów (kolejność wśród nich bez zmian)
       mine.alts = alts;
       // Domownicy: gdy produkt komuś nie pasuje, pokazujemy jeden produkt z tej kategorii, który pasuje wszystkim.
-      if (mine.fam && mine.fam.tone !== 'ok' && A.familyAltPick && cur === mine) {
+      if (mine.fam && !['ok', 'ask'].includes(mine.fam.tone) && A.familyAltPick && cur === mine) {
         const pick = A.familyAltPick(mine.prod, narrow ? useList.filter(x => (x.categories || []).includes(narrow)) : useList) || (narrow ? A.familyAltPick(mine.prod, useList) : null);
         mine.famAltHtml = A.familyAltHtml(mine.fam, pick);
         const slot = A.$('famAlt'); if (slot) slot.innerHTML = mine.famAltHtml;
       }
       if (alts.length) {
         const best = alts[0];
-        A.setHistoryAlt(mine.prod.code, { code: best.pr.code, name: best.pr.name, image: A.safeImg(best.pr.image), pct: best.pm.pct, level: best.pm.level, label: best.pm.label });
-        out.push(`<h3 class="sec-h alt-h">Zamień na lepsze</h3><div class="list">${alts.map(x => { const img = A.safeImg(x.pr.image); return `<div class="item alt" style="cursor:default"><a class="row grow" href="#/p/${esc(x.pr.code)}" style="text-decoration:none;color:inherit">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}<span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.my ? 'jest w: ' + A.storeLabel(x.my) : '', x.pm.label].filter(Boolean).join(' · '))}</span></span><span class="pct ${A.pctClass(x.pm.level)} alt-score"${A.pctStyle(x.pm.pct)}>${x.pm.pct == null ? '–' : x.pm.pct + '%'}</span></a><button class="btn btn-green btn-sm" type="button" data-act="swap-alt" data-code="${esc(x.pr.code)}">Zamień</button></div>`; }).join('')}</div><p class="small muted">Zamiana dodaje zamiennik do listy zakupów${A.pt(' (+15 pkt)')}. Ceny i dostępność w Twoim sklepie mogą się różnić.</p>`);
+        A.setHistoryAlt(mine.prod.code, { code: best.pr.code, name: best.pr.name, image: A.safeImg(best.pr.image), pct: best.pm.pct, level: best.pm.level, label: best.pm.label, ask: !!best.pm.ask });
+        out.push(`<h3 class="sec-h alt-h">Zamień na lepsze</h3><div class="list">${alts.map(x => { const img = A.safeImg(x.pr.image); return `<div class="item alt" style="cursor:default"><a class="row grow" href="#/p/${esc(x.pr.code)}" style="text-decoration:none;color:inherit">${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}<span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.my ? 'jest w: ' + A.storeLabel(x.my) : '', x.pm.label].filter(Boolean).join(' · '))}</span></span><span class="pct ${A.pctClass(x.pm.level)} alt-score"${A.pctStyle(x.pm.pct, x.pm.ask)}>${x.pm.pct == null ? '–' : x.pm.pct + '%'}</span></a><button class="btn btn-green btn-sm" type="button" data-act="swap-alt" data-code="${esc(x.pr.code)}">Zamień</button></div>`; }).join('')}</div><p class="small muted">Zamiana dodaje zamiennik do listy zakupów${A.pt(' (+15 pkt)')}. Ceny i dostępność w Twoim sklepie mogą się różnić.</p>`);
       } else if (cmp.enough && mine.an.score != null && !A.dataGaps(mine.prod, mine.snapshot).length) out.push(`<p class="small muted">${cmp.betterThan >= 70 ? 'To jeden z lepszych wyborów w tej kategorii.' : 'Nie znaleźliśmy wyraźnie lepszego zamiennika.'}</p>`);
       body().innerHTML = out.join('') || '<p class="small muted">Nie mamy jeszcze podobnych produktów do porównania.</p>';
     } catch (e) {

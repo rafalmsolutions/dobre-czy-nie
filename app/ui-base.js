@@ -493,9 +493,10 @@ const App = {};
     }
     return SCORE_STOPS[SCORE_STOPS.length - 1][1];
   };
-  A.pctText = pct => pct == null || pct === '' ? '' : `color:color-mix(in srgb,${A.scoreColor(pct)} 62%,#2B2C30)`;
-  A.ringStyle = pct => pct == null || pct === '' ? '' : ` has-score" style="--sc:${A.scoreColor(pct)};--pdeg:${Math.max(4, Math.round(pct * 3.6))}deg`;
-  A.pctStyle = pct => pct == null || pct === '' ? '' : ` style="background:${A.scoreColor(pct)}"`;
+  /* 3.0.35: drugi argument (ask): osoba z alergią – procent mówi tylko o ocenie składu, więc bez koloru zielonego. */
+  A.pctText = (pct, ask) => ask ? 'color:#33445C' : pct == null || pct === '' ? '' : `color:color-mix(in srgb,${A.scoreColor(pct)} 62%,#2B2C30)`;
+  A.ringStyle = (pct, ask) => ask || pct == null || pct === '' ? '' : ` has-score" style="--sc:${A.scoreColor(pct)};--pdeg:${Math.max(4, Math.round(pct * 3.6))}deg`;
+  A.pctStyle = (pct, ask) => ask ? ` style="background:${A.ASK_COLOR}"` : pct == null || pct === '' ? '' : ` style="background:${A.scoreColor(pct)}"`;
   A.dIcon = (name, size) => D_ICONS[name] ? `<svg class="d-ic" width="${size || 22}" height="${size || 22}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${D_ICONS[name]}"/></svg>` : '';
   // Nazwa produktu w dwóch grubościach: pierwsze słowo cienko, reszta grubo.
   A.splitName = name => { const w = String(name || '').trim().split(/\s+/); if (w.length < 2) return `<span class="w-bold">${A.esc(w[0] || '')}</span>`; return `<span class="w-light">${A.esc(w[0])}</span> <span class="w-bold">${A.esc(w.slice(1).join(' '))}</span>`; };
@@ -685,7 +686,7 @@ const App = {};
   }
   A.fetchCategory = (cat, onWait) => {
     const cache = A.store.get('catcache', {}), hit = cache[cat];
-    if (hit && Array.isArray(hit.list) && hit.list.length && Date.now() - hit.at < TTL) return Promise.resolve(hit.list);
+    if (hit && Array.isArray(hit.list) && hit.list.length && 'ingOk' in hit.list[0] && Date.now() - hit.at < TTL) return Promise.resolve(hit.list);
     if (inflight[cat]) return inflight[cat];
     inflight[cat] = fetchCatRemote(cat, onWait).then(list => {
       if (list.length) {
@@ -754,7 +755,7 @@ const App = {};
   A.remember = (prod, an, pm) => {
     const hist = A.store.get('history', []).filter(h => h && h.code !== prod.code);
     const prev = A.store.get('history', []).find(h => h && h.code === prod.code) || {};
-    hist.unshift({ code: prod.code, name: prod.name || 'Produkt bez nazwy', brand: prod.brand, image: A.safeImg(prod.image), score: an.score, pct: pm ? pm.pct : null, level: pm ? pm.level : null, kind: prod.kind, categories: (prod.categories || []).slice(-4), alt: prev.alt || null, at: Date.now() });
+    hist.unshift({ code: prod.code, name: prod.name || 'Produkt bez nazwy', brand: prod.brand, image: A.safeImg(prod.image), score: an.score, pct: pm ? pm.pct : null, level: pm ? pm.level : null, ask: !!(pm && pm.ask), kind: prod.kind, categories: (prod.categories || []).slice(-4), alt: prev.alt || null, at: Date.now() });
     A.store.set('history', hist.slice(0, 30));
     if (A.putDetail && prod.source === 'off' && !prod.snapshot) A.putDetail(prod);
     const cache = A.store.get('cache', {});

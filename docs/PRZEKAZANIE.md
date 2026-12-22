@@ -156,6 +156,8 @@ Na serwerze dochodzi katalog **`data/`**, którego nie ma w repozytorium – two
   historii na żaden serwer – tak obiecuje polityka prywatności i deklaracja „Bezpieczeństwo danych” w Google Play.
 - **Tylko jasny motyw** (`color-scheme: only light`). Właściciel nie chce trybu ciemnego.
 - **Wynik rodziny = najsłabszy wynik osoby, nie średnia.**
+- **Alergia (3.0.35)**: osoba z alergenem albo dietą bezglutenową nigdy nie dostaje „pasuje” ani zieleni. Bez pełnego składu po polsku: „nie wiemy”.
+  Ze składem: „nie widać …, sprawdź etykietę” (`matchProfile` → `ask`, `unkAllergy` w `app/core.js`; `st: 'ask'` w `app/family.js`).
 - **Spokojny język**: „na co dzień”, „od czasu do czasu”, nie „szkodliwe”. Ocena ma charakter informacyjny, nie medyczny.
 - **Imiona w dopełniaczu**: „Nie dla Kuby i Ani”, „Dlaczego dla Kuby” (`A.notFor`, `A.nameGen` w `family.js`); imię, którego nie
   umiemy odmienić, zostaje bez zmian („Nie dla: X”).

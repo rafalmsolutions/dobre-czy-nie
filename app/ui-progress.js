@@ -160,7 +160,7 @@
       </div>
       <div class="pf-excl"${sec('wykluczenia')}>
         <p class="pf-who">Edytujesz: <b>${esc(who)}</b></p>
-        <p class="small muted">Produkt, który to zawiera, oznaczamy „Nie pasuje” (0–10%). Śladowe ilości: najwyżej 35%. Zmiany zapisują się od razu.</p>
+        <p class="small muted">Produkt, który to zawiera, oznaczamy „Nie pasuje” (0–10%). Śladowe ilości: najwyżej 35%. Przy alergenach nigdy nie piszemy „pasuje”, tylko „sprawdź etykietę”. Zmiany zapisują się od razu.</p>
         ${(() => { // 3.0.20: zwijane listy; zwinięte, gdy coś już zaznaczono (widać to w nagłówku), rozwinięte, gdy pusto
           const al = PROFILE_OPTIONS.allergens.filter(o => p.allergens.includes(o.key)).map(o => o.label);
           const av = PROFILE_OPTIONS.avoid.filter(o => o.grp !== 'sweet'), sw = PROFILE_OPTIONS.avoid.filter(o => o.grp === 'sweet'); // 3.0.23: słodziki osobno

@@ -243,6 +243,7 @@ function normalizeProduct(p, source) {
     allergens: Array.isArray(p.allergens_tags) ? p.allergens_tags : [], traces: Array.isArray(p.traces_tags) ? p.traces_tags : [],
     analysis: Array.isArray(p.ingredients_analysis_tags) ? p.ingredients_analysis_tags : [], labels: Array.isArray(p.labels_tags) ? p.labels_tags : [],
     categoryName: String(p.categories || '').split(',').map(x => x.trim()).filter(Boolean).pop() || '', ingredients,
+    ingOk: p.ing_ok === 1,
     drink: cats.includes('en:beverages') && !cats.includes('en:dairies'),
     category: cats[cats.length - 1] || '', categories: cats.filter(x => typeof x === 'string').slice(0, 30),
     nutriments: {
@@ -445,7 +446,25 @@ function animalCategory(prod, vegan, only) {
   return hit ? hit[0] : '';
 }
 
-/* Wynik: status 'ok' | 'fail' | 'unknown' | 'none', listy powodów. Nigdy nie mówimy „bezpieczne”. */
+/* 3.0.35: czy z tego tekstu da się wnioskować, że czegoś NIE MA. Słowa alergenów mamy tylko po polsku, więc skład w obcym języku
+   albo urwany („mąka,”) nic nie mówi o alergenach. Znaleziony składnik liczy się zawsze, nawet w takim tekście. */
+const PL_ING_WORDS = ['cukier', 'maka ', 'maki ', 'pszen', 'woda ', 'wody ', 'skrobi', 'smietan', 'mleko ', 'mleka ', 'mleczn', 'serwatk', 'jaja ', 'jajk', 'drozdz', 'zakwas', 'tluszcz', 'rzepakow', 'slonecznik', 'przypraw', 'czosnek', 'ziemniak', 'orzech', 'orzeszk', 'migdal', 'zytni', 'jeczmien', 'owsian', 'kwasowosci', 'barwnik', 'zageszcz', 'przeciwutleniacz', 'substancj', 'wzmacniacz', 'pomidor', 'jablk', 'truskawk', 'wieprzow', 'wolow', 'kurczak', 'mieso ', 'miod ', 'ocet ', 'zawier', 'sklad', 'czekolad', 'bialk', 'kawa ', 'herbat', 'oliw', 'makaron', 'zywe kultury', 'syrop '];
+function ingredientsReadable(text) {
+  const t = String(text || '').trim();
+  if (t.replace(/[^A-Za-zÀ-ž]/g, '').length < 3) return false;
+  if (/[,;:(&–-]$/.test(t) || /(\.\.\.|…)$/.test(t)) return false;
+  const open = t.lastIndexOf('('); if (open > t.lastIndexOf(')') && t.length - open < 40) return false; // urwane w środku nawiasu
+  if (/[łńśźż]/i.test(t) || /(^|[^a-zà-ž])s[óÓ]l([^a-zà-ž]|$)/i.test(t)) return true;
+  if (/[čřěůšđ]/i.test(t)) return false; // czeski, słowacki, słoweński: „mleko”, „cukier” brzmią podobnie
+  const w = ' ' + fold(t).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
+  return PL_ING_WORDS.some(x => w.includes(' ' + x));
+}
+/* „orzechów i mleka”; od czterech alergenów krócej. */
+function askNames(list) { return list.length > 3 ? 'alergenów z Twojej listy' : list.length > 1 ? list.slice(0, -1).join(', ') + ' i ' + list[list.length - 1] : list[0] || ''; }
+
+/* Wynik: status 'ok' | 'fail' | 'unknown' | 'none', listy powodów. Nigdy nie mówimy „bezpieczne”.
+   3.0.35, alergie (alergeny i dieta bezglutenowa): allergic – ktoś ma alergię; unkAllergy – o alergenie nic nie wiemy;
+   ask – nic nie znaleźliśmy, ale to nie to samo co „pasuje”: prosimy o sprawdzenie etykiety; tracesKnown – czy baza mówi coś o śladach. */
 function matchProfile(prod, an, profile) {
   const p = cleanProfile(profile);
   const res = { status: 'none', fails: [], traces: [], unknowns: [], checked: 0 };
@@ -460,6 +479,8 @@ function matchProfile(prod, an, profile) {
   const mainText = cleanForMatch(tracePos >= 0 ? ing.slice(0, tracePos) : ing);
   const traceText = tracePos >= 0 ? cleanForMatch(ing.slice(tracePos)) : ' ';
   const hasIng = ing.trim().length > 0;
+  // Kopia danych nie ma tekstu składu, tylko znacznik „jest pełny skład po polsku” (ing_ok, scripts/build_data.py).
+  const ingKnown = hasIng ? ingredientsReadable(ing) : !!prod.ingOk;
   const tags = new Set(prod.allergens || []), traceTags = new Set(prod.traces || []);
   const analysis = new Set(prod.analysis || []), labels = new Set(prod.labels || []);
   const codes = new Set((an.additives || []).map(a => a.code));
@@ -470,13 +491,19 @@ function matchProfile(prod, an, profile) {
   const hasWord = (txt, words) => words.some(w => txt.includes(' ' + fold(w)));
 
   if (isFood) {
-    const allergenDataKnown = hasIng || tags.size > 0;
+    // 3.0.35: sam inny alergen w bazie (np. „mleko”) nie znaczy, że znamy skład. Dawniej taki produkt „pasował” przy alergii na orzechy.
+    const allergenDataKnown = ingKnown;
+    res.allergic = p.allergens.length > 0 || p.diet.includes('glutenfree');
+    res.tracesKnown = traceTags.size > 0 || tracePos >= 0;
+    const asked = p.allergens.map(k => PROFILE_OPTIONS.allergens.find(x => x.key === k).gen);
+    if (p.diet.includes('glutenfree') && !asked.includes('glutenu')) asked.push('glutenu');
+    res.askGen = askNames(asked);
     p.allergens.forEach(k => {
       const o = PROFILE_OPTIONS.allergens.find(x => x.key === k);
       const inTags = o.tags.some(t => tags.has(t)), inText = hasWord(mainText, o.words), inCodes = (o.codes || []).some(c => codes.has(c));
       if (inTags || inText || inCodes) fail(o.label, 'zawiera');
       else if (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words)) res.traces.push(o.label);
-      else if (!allergenDataKnown) unknown(o.label);
+      else if (!allergenDataKnown) { unknown(o.label); res.unkAllergy = true; }
     });
     const animal = hasWord(mainText, MEAT_WORDS), fishy = hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'fish').words);
     const milky = tags.has('en:milk') || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
@@ -498,7 +525,7 @@ function matchProfile(prod, an, profile) {
       } else if (k === 'pescetarian') {
         // 3.0.21: bez mięsa (i żelatyny), ryby i owoce morza dozwolone. Ze składem bez mięsa – pasuje; bez składu – kategoria albo „nie wiemy”.
         if (animal) fail('Pescetariańska', 'zawiera mięso lub żelatynę');
-        else if (hasIng || analysis.has('en:vegetarian') || analysis.has('en:vegan') || labels.has('en:vegetarian') || labels.has('en:vegan')) { }
+        else if (ingKnown || analysis.has('en:vegetarian') || analysis.has('en:vegan') || labels.has('en:vegetarian') || labels.has('en:vegan')) { }
         else if (animalCategory(prod, false, ['mięso', 'wędlina'])) fail('Pescetariańska', `to ${animalCategory(prod, false, ['mięso', 'wędlina'])} (kategoria w bazie)`);
         else unknown('Pescetariańska');
       } else if (k === 'nomilk') {
@@ -529,7 +556,7 @@ function matchProfile(prod, an, profile) {
         if (labels.has('en:gluten-free') || labels.has('en:no-gluten')) return;
         if (g.tags.some(t => tags.has(t)) || hasWord(mainText, g.words)) return fail(L, 'zawiera gluten');
         if (g.tags.some(t => traceTags.has(t)) || hasWord(traceText, g.words)) return res.traces.push('Gluten');
-        if (!allergenDataKnown) return unknown(L);
+        if (!allergenDataKnown) { res.unkAllergy = true; return unknown(L); }
         return;
       }
       if (k === 'lowsodium') {
@@ -636,6 +663,7 @@ function matchProfile(prod, an, profile) {
       // 3.0.24: w powodzie słowo, które znaleźliśmy w składzie („w składzie: serwatka”), a nie tylko „jest w składzie”.
       if (hasWords(mainText, customMatcher(c))) { const w = customFoundWord(tracePos >= 0 ? ing.slice(0, tracePos) : ing, customMatcher(c)); fail(c.charAt(0).toUpperCase() + c.slice(1), w ? 'w składzie: ' + w : 'jest w składzie'); }
       else if (traceText.trim() && hasWords(traceText, customMatcher(c))) res.traces.push(c);
+      else if (!ingKnown) unknown(c); // 3.0.35: skład w obcym języku albo urwany
     });
   } else {
     const items = String(prod.ingredients || '').toLowerCase();
@@ -646,6 +674,7 @@ function matchProfile(prod, an, profile) {
     });
   }
   res.status = res.fails.length ? 'fail' : res.traces.length ? 'traces' : res.unknowns.length ? 'unknown' : 'ok';
+  res.ask = !!res.allergic && !res.unkAllergy && (res.status === 'ok' || res.status === 'unknown');
   return res;
 }
 
@@ -996,15 +1025,23 @@ function personalMatch(prod, an, profile) {
   });
   m.fails.forEach(f => rows.push({ kind: 'bad', exclude: true, title: f.label, word: 'nie pasuje', value: f.why && f.why !== 'zawiera' ? f.why : 'zawiera', text: '', delta: null }));
   if (m.traces.length) { rows.push({ kind: 'warn', exclude: true, title: 'Może zawierać: ' + m.traces.join(', '), word: 'śladowe ilości', value: '', text: '', delta: null, cap: 35 }); setCap(35, 'śladowe ilości'); }
-  if (m.checked && m.status === 'ok') rows.push({ kind: 'good', exclude: true, title: 'Nie jem', word: 'pasuje', value: 'nie zawiera niczego z Twojej listy', text: '', delta: null });
-  if (m.unknowns.length) { rows.push({ kind: 'info', exclude: true, title: 'Nie wiemy: ' + m.unknowns.join(', ').toLowerCase(), word: 'brak danych', value: '', text: 'sprawdź etykietę', delta: null, cap: LIMIT_CAP.unknown }); setCap(LIMIT_CAP.unknown, 'brak danych o składzie'); }
+  const traceNote = m.tracesKnown ? 'sprawdź etykietę' : 'sprawdź etykietę, o śladach nie wiemy';
+  if (m.ask) rows.push({ kind: 'info', exclude: true, title: 'Alergia', word: 'nie widać ' + m.askGen, value: '', text: traceNote, delta: null });
+  if (m.checked && m.status === 'ok' && !m.ask) rows.push({ kind: 'good', exclude: true, title: 'Nie jem', word: 'pasuje', value: 'nie zawiera niczego z Twojej listy', text: '', delta: null });
+  if (m.unknowns.length) { rows.push({ kind: 'info', exclude: true, title: 'Nie wiemy: ' + m.unknowns.join(', ').toLowerCase(), word: 'brak danych', value: '', text: 'sprawdź etykietę', delta: null, cap: m.unkAllergy ? null : LIMIT_CAP.unknown }); setCap(LIMIT_CAP.unknown, 'brak danych o składzie'); }
   let pct = null, level;
   if (m.status === 'fail') { pct = score == null ? 5 : Math.round(score / 10); capBy = 'zawiera coś, czego nie jesz'; cap = 10; }
   // Produkt, który tylko „pilnujesz”, zawsze wypada lepiej niż ten, którego „nie jesz” (0–10%).
   else if (score != null) pct = Math.max(MATCH_FLOOR, Math.min(cap, 100, Math.round(score + sum)));
-  if (pct == null) level = { key: 'unknown', label: 'Za mało danych' };
+  // 3.0.35: alergia. Bez składu nie ma wyniku; ze składem najlepsza odpowiedź to „nie widać”, nigdy „dobre dopasowanie”.
+  if (m.unkAllergy && m.status === 'unknown') { pct = null; cap = 100; capBy = null; }
+  const ask = !!m.ask && (pct == null || pct >= 50);
+  if (m.unkAllergy && m.status === 'unknown') level = { key: 'unknown', label: 'Nie wiemy, sprawdź etykietę' };
+  else if (ask) level = { key: 'ask', label: `Nie widać ${m.askGen}, sprawdź etykietę` };
+  else if (pct == null) level = { key: 'unknown', label: 'Za mało danych' };
   else level = MATCH_LEVELS.find(l => pct >= l.min);
-  return { pct, level: level.key, label: level.label, good: pct == null ? null : pct >= 50, personal: true, general: false, status: m.status, match: m, goals: [], watch: w, rows, cap: cap < 100 ? cap : null, capBy, base: score, sum, capped: score != null && m.status !== 'fail' && pct < Math.round(score + sum) };
+  if (m.status === 'traces') level = { key: 'poor', label: 'Uwaga, może zawierać: ' + m.traces.join(', ').toLowerCase() }; // 3.0.35: ślady nazwane w odpowiedzi, nie tylko w wyjaśnieniu
+  return { pct, level: level.key, label: level.label, ask, good: pct == null ? null : pct >= 50, personal: true, general: false, status: m.status, match: m, goals: [], watch: w, rows, cap: cap < 100 ? cap : null, capBy, base: score, sum, capped: score != null && m.status !== 'fail' && pct < Math.round(score + sum) };
 }
 function rankForUser(list, profile) {
   const prof = cleanProfile(profile), hasProfile = profileSize(prof) > 0;
@@ -1015,7 +1052,7 @@ function rankForUser(list, profile) {
     const an = analyze(pr);
     if (an.score == null || an.parts.length < 2) return;
     const pm = personalMatch(pr, an, prof);
-    if (hasProfile && (pm.status === 'fail' || pm.status === 'traces')) return;
+    if (hasProfile && (pm.status === 'fail' || pm.status === 'traces' || pm.match.unkAllergy)) return; // 3.0.35: nie polecamy, gdy nie znamy składu, a jest alergia
     if (an.score < 50) return;
     out.push({ pr, an, match: pm.match, goals: [], rank: pm.pct == null ? an.score : pm.pct });
   });
@@ -1023,5 +1060,5 @@ function rankForUser(list, profile) {
 }
 
 if (typeof module !== 'undefined' && typeof document === 'undefined') {
-  module.exports = { estimateNutriScore, beverageNutriScore, isDairyDrink, LIMIT_CAP, goalInsights, rankForUser, customProblem, cleanCustom, customMatcher, cleanForMatch, compareInCategory, categoryLabel, matchProfile, cleanProfile, additiveKeyFromTag, additivesFromTags, additivesFromText, watchFromText, foodScore, additivesScore, inciAnalyze, cosmeticScore, grade, nutrientLevel, validBarcode, normalizeProduct, analyze, isSimpleFood, additiveEffect, CAP_CODES, explain, sourcesFor, personalMatch, departmentFor, plural, fmtNum, fold, MATCH_LEVELS };
+  module.exports = { estimateNutriScore, beverageNutriScore, isDairyDrink, LIMIT_CAP, goalInsights, rankForUser, customProblem, cleanCustom, customMatcher, cleanForMatch, ingredientsReadable, compareInCategory, categoryLabel, matchProfile, cleanProfile, additiveKeyFromTag, additivesFromTags, additivesFromText, watchFromText, foodScore, additivesScore, inciAnalyze, cosmeticScore, grade, nutrientLevel, validBarcode, normalizeProduct, analyze, isSimpleFood, additiveEffect, CAP_CODES, explain, sourcesFor, personalMatch, departmentFor, plural, fmtNum, fold, MATCH_LEVELS };
 }

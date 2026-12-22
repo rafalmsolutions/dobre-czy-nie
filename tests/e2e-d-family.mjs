@@ -39,7 +39,7 @@ ok(await page.evaluate(() => ['Kuba','Ola','Kasia','Maria','Tomek','Paweł','Jer
 ok(await page.locator('#scr-product .d-hero[data-level=bad]').count() === 1, 'kolor wstęgi = odpowiedź dla rodziny');
 await page.waitForTimeout(1500);
 const alt = await page.innerText('#famAlt').catch(() => '');
-ok(/PASUJE WAM OBOJGU W TEJ KATEGORII/.test(alt), 'zamiennik dla wszystkich: ' + alt.replace(/\n/g, ' | '));
+ok(/NIE WIDAĆ PRZESZKÓD W TEJ KATEGORII/.test(alt) && /sprawdź etykietę/.test(alt), 'zamiennik dla wszystkich: ' + alt.replace(/\n/g, ' | '));
 await page.locator('#scr-product .d-hero').screenshot({ path: fileURLToPath(new URL('./shots/', import.meta.url)) + 'fam-hero.png' });
 await page.screenshot({ path: fileURLToPath(new URL('./shots/', import.meta.url)) + 'fam-product.png' });
 await page.click('[data-act=fam-focus][data-id=me]'); await page.waitForTimeout(300);
@@ -47,12 +47,17 @@ ok((await page.innerText('#matchBox')).includes('Dlaczego dla Ciebie'), 'stukni�
 ok(await page.evaluate(() => App.store.get('d-focus', '') === 'me'), 'wybór najważniejszej osoby zapamiętany');
 await page.click('[data-act=fam-focus][data-id]:not([data-id=me])'); await page.waitForTimeout(300);
 ok((await page.innerText('#matchBox')).includes('Dlaczego dla Kuby'), 'stuknięcie osoby: wyjaśnienie dla niej');
-// Produkt, który pasuje obojgu: na start wyjaśnienie dla najważniejszej osoby, zielona odpowiedź.
+// 3.0.35: jogurt bez orzechów, ale Kuba ma alergię: „nie widać przeszkód”, wyjaśnienie dla Kuby, bez zamiennika. Bez alergii (niżej): „Pasuje Wam obojgu”.
 await page.evaluate(() => App.setFocus('me'));
 await page.goto('http://localhost:8790/app/index.html#/p/' + C.milk); await page.waitForTimeout(1500); await closeCel();
 if (await page.locator('#reveal').isVisible()) await page.click('#reveal [data-act=reveal-close]').catch(() => { });
 const ans2 = await page.innerText('#scr-product .fam-ans').catch(() => '');
-ok(/Pasuje Wam obojgu/.test(ans2) && (await page.innerText('#matchBox')).includes('Dlaczego dla Ciebie') && await page.locator('#famAlt').count() === 0, 'pasuje obojgu: ' + ans2.replace(/\n/g, ' | '));
+ok(/Nie widać przeszkód/.test(ans2) && /sprawdź etykietę/.test(ans2) && (await page.innerText('#matchBox')).includes('Dlaczego dla Kuby') && await page.locator('#famAlt').count() === 0, 'alergia, nic nie widać: ' + ans2.replace(/\n/g, ' | '));
+await page.evaluate(() => { App.kubaP = App.family[0].p; App.family[0].p = cleanProfile({ custom: ['orzechy'] }); App.saveFamily(); });
+await page.goto('http://localhost:8790/app/index.html#/home'); await page.waitForTimeout(300); await page.goto('http://localhost:8790/app/index.html#/p/' + C.milk); await page.waitForTimeout(900);
+const ans3 = await page.innerText('#scr-product .fam-ans').catch(() => '');
+ok(/Pasuje Wam obojgu/.test(ans3) && (await page.innerText('#matchBox')).includes('Dlaczego dla Ciebie'), 'pasuje obojgu: ' + ans3.replace(/\n/g, ' | '));
+await page.evaluate(() => { App.family[0].p = App.kubaP; App.saveFamily(); });
 // Te same inicjały: dwie litery.
 const lab = await page.evaluate(() => { App.family.push({ id: 'fx', name: 'Kasia', p: cleanProfile({}) }); const pr = normalizeProduct({ code: '5900000000017', product_name: 'Test', nutriscore_grade: 'a', nova_group: 1, ingredients_text: 'woda', additives_tags: [], allergens_tags: [], nutriments: { sugars_100g: 1 } }, 'off'); const v = App.familyView(pr, analyze(pr)); App.family.pop(); return v.rows.map(r => r.label); });
 ok(lab.includes('Ku') && lab.includes('Ka'), 'te same inicjały: dwie litery ' + lab.join(','));

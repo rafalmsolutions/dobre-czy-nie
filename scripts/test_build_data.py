@@ -24,7 +24,7 @@ for i in range(23000):
                'nutriments': {'salt_100g': (i % 30) / 10, 'sugars_100g': i % 40, 'junk_100g': 1, 'fat_100g': 'zle'},
                'categories_tags': cats, 'stores': ['Lidl'] if i % 5 == 0 else None, 'unique_scans_n': i % 100,
                'allergens_tags': ['en:milk'], 'image_front_small_url': '<script>',
-               'states_tags': (['en:ingredients-to-be-completed', 'en:ingredients-photo-selected'] if i % 7 == 0 else []) + (['en:nutrition-facts-to-be-completed', 'en:nutrition-photo-selected'] if i % 11 == 0 else []) + (['en:nutrition-facts-to-be-completed'] if i % 13 == 0 else []),
+               'states_tags': (['en:ingredients-to-be-completed', 'en:ingredients-photo-selected'] if i % 7 == 0 else []) + (['en:nutrition-facts-to-be-completed', 'en:nutrition-photo-selected'] if i % 11 == 0 else []) + (['en:nutrition-facts-to-be-completed'] if i % 13 == 0 else []) + (['en:ingredients-completed'] if i % 2 and i % 7 else []),
                'lang': 'pl' if i % 9 else 'fr', 'image_front_url': f'https://images.openfoodfacts.org/images/products/{i}/front_fr.400.jpg' if i % 9 == 0 else ''})
 # kategoria z mniej niż 5 produktami (i=0, 997, ... → 24 sztuki – zostawiamy tylko 3)
 for k, p in enumerate([p for p in DB if p['categories_tags'] == ['en:only-few']]):
@@ -152,6 +152,15 @@ t('nowe nazwy pól: misje ze stanów', mis2['count'] == mis['count'], (mis2['cou
 t('nowe nazwy pól: sklepy', any(x.get('stores') == ['lidl'] for f in os.listdir(os.path.join(out2, 'p'))[:20] for x in json.load(open(os.path.join(out2, 'p', f))).values()))
 shutil.rmtree(out2)
 H.new = False
+# 3.0.35: znacznik pełnego składu po polsku.
+OK = {'code': '5900000000999', 'product_name': 'X', 'lang': 'pl', 'ingredients_tags': ['en:flour'], 'states_tags': ['en:ingredients-completed']}
+ing = lambda **k: B.compact({**OK, **k})[0].get('ing_ok')
+t('skład: pełny po polsku', ing() == 1)
+t('skład: brak stanu albo do uzupełnienia', ing(states_tags=[]) is None and ing(states_tags=['en:ingredients-to-be-completed']) is None)
+t('skład: sam alergen bez składu', ing(ingredients_tags=[], allergens_tags=['en:milk']) is None)
+t('skład: tylko w obcym języku', ing(lang='de') is None and ing(lang='de', ingredients_tags=['en:flour', 'pl:mieszanka-ziol']) == 1)
+t('skład: nowa nazwa pola stanów', ing(states_tags=None, states=['en:ingredients-completed']) == 1)
+t('meta: liczby składów', 0 < meta['ingOk'] < meta['products'] and meta['allergensNoIng'] == meta['products'] - meta['ingOk'], (meta.get('ingOk'), meta.get('allergensNoIng')))
 # Pusta wyszukiwarka nie może opublikować pustej kopii.
 saved = DB[:]; DB.clear()
 rc2 = B.main(['--out', tempfile.mkdtemp(), '--base', f'http://127.0.0.1:{srv.server_port}/search', '--pause', '0', '--prev-hist', '', '--hist-url', ''])

@@ -7,12 +7,16 @@
   A.route('shelves', () => { ui = { adding: false, renaming: false, confirmDelete: false, msg: '', shelfMsg: '', qty: null, sheet: false }; render(); });
   /* Ocena przy rzeczy: z domownikami odpowiedź dla całej rodziny (zapamiętana przy ostatnim sprawdzeniu produktu), bez nich mój procent. */
   /* Ocena przy rzeczy (3.0): krótkie słowa w kolorze wyniku pod nazwą – „pasuje wszystkim”, „uwaga: Ola”, „nie dla Kuby”. */
+  let fresh = new Set(), askSet = new Set(), unkSet = new Set();
   function scoreHtml(i) {
     if (i.code && !fresh.has(i.code)) return '';
     if (A.famOn() && i.fam) {
-      const w = i.fam.t === 'ok' ? 'pasuje wszystkim' : i.fam.h.replace(/^./, c => c.toLowerCase());
+      const w = i.fam.t === 'ok' ? 'pasuje wszystkim' : i.fam.t === 'ask' ? 'sprawdź etykietę' : i.fam.h.replace(/^./, c => c.toLowerCase());
       return `<span class="famchip" data-t="${esc(i.fam.t)}">${esc(w)}</span>`;
     }
+    // 3.0.35: jedna osoba z alergią: nie sam procent, tylko prośba o etykietę albo „nie wiemy”.
+    if (askSet.has(i.code)) return '<span class="famchip" data-t="ask">sprawdź etykietę</span>';
+    if (unkSet.has(i.code)) return '<span class="famchip" data-t="unk">nie wiemy</span>';
     return i.pct != null ? `<span class="pct-w alt-score"${A.pctText ? ` style="${A.pctText(i.pct)}"` : ''}>dopasowanie ${i.pct}%</span>` : '';
   }
   function itemHtml(i) {
@@ -245,9 +249,9 @@
   }
   /* 3.0.2: wynik przy produktach liczymy przy każdym otwarciu listy dla osób wybranych teraz, z danych produktu w telefonie.
      Gdy danych jeszcze nie ma, wiersz nie pokazuje starego wyniku (mógł być liczony dla innych osób), tylko dociągamy dane i odświeżamy. */
-  let fresh = new Set(), fetching = false;
+  let fetching = false;
   function refreshInfo(sh) {
-    fresh = new Set();
+    fresh = new Set(); askSet = new Set(); unkSet = new Set();
     const cache = A.store.get('cache', {}), need = [];
     sh.items.forEach(i => {
       if (!i.code) return;
@@ -258,6 +262,7 @@
         const up = Shelf.updateInfo(A.shelves, i.code, { pct: pm.pct, fam: A.familyShort ? A.familyShort(p, an) : null });
         if (up.changed) { A.shelves = up.state; A.saveShelves(); }
         fresh.add(i.code);
+        if (pm.ask) askSet.add(i.code); else if (pm.match && pm.match.unkAllergy && pm.pct == null) unkSet.add(i.code);
       } catch (e) { }
     });
     if (need.length && A.loadDetails && !fetching && navigator.onLine !== false) {

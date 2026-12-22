@@ -211,7 +211,8 @@ ${[0, 1, 2, 3].map(l => `<tr><td><b>${L[l][0].toUpperCase() + L[l].slice(1)}</b>
 <ul>
 <li>Produkt <b>zawiera</b> coś z listy: dopasowanie 0–10% i komunikat „Nie dla …” (np. „Nie dla Kuby”) z powodem.</li>
 <li>„<b>Może zawierać</b>” (śladowe ilości): najwyżej 35%.</li>
-<li>W bazie <b>brak składu</b>: najwyżej ${C.LIMIT_CAP.unknown}% i prośba o sprawdzenie etykiety.</li>
+<li>W bazie <b>brak składu</b>: najwyżej ${C.LIMIT_CAP.unknown}% i prośba o sprawdzenie etykiety. <b>Przy alergii</b> nie podajemy wtedy wyniku, tylko „nie wiemy”. Tak samo, gdy skład jest w obcym języku albo urwany.</li>
+<li><b>Alergia i pełny skład bez tego alergenu</b>: „nie widać, sprawdź etykietę”. Przy alergii nigdy nie piszemy „pasuje”, bo baza może się mylić i często nie zna śladów.</li>
 </ul>
 <h3>„Pilnuję”: składniki do ograniczenia albo zwiększenia</h3>
 <div class="scroll"><table class="tbl"><thead><tr><th>Co</th><th>Mało</th><th>Średnio</th><th>Dużo</th></tr></thead><tbody>

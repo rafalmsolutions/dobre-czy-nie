@@ -4,7 +4,7 @@ const dir = path.join(__dirname, '..', 'app');
 const ctx = { console, Intl, URL, setTimeout };
 vm.createContext(ctx);
 for (const f of ['data.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: f });
-const D = vm.runInContext('({ normalizeProduct, analyze, personalMatch, cleanProfile, migrateProfileD, watchFromGoals, WATCH, GOALS, WATCH_MAX, catListFilter, departmentFor })', ctx);
+const D = vm.runInContext('({ normalizeProduct, analyze, personalMatch, cleanProfile, migrateProfileD, watchFromGoals, WATCH, GOALS, WATCH_MAX, catListFilter, departmentFor, matchProfile, ingredientsReadable, rankForUser })', ctx);
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log('  ✗ ' + name); } };
@@ -228,5 +228,32 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
 { const q = v => P({ quantity: v }).quantity;
   ok(q('400 g e') === '400 g' && q('400 g ℮') === '400 g' && q('℮ 750 ml') === '750 ml' && q('1 l e') === '1 l', 'gramatura bez ℮/„e” (' + [q('400 g e'), q('400 g ℮'), q('℮ 750 ml'), q('1 l e')].join(' | ') + ')');
   ok(q('2 x 125 g') === '2 x 125 g' && q('500 g') === '500 g' && q('') === '' && q(undefined) === '', 'zwykła gramatura bez zmian'); }
+// 3.0.35: alergia – brak danych to nie „pasuje”.
+{ const N = { allergens: ['nuts'] }, S = { nutriscore_grade: 'a', nova_group: 1, nutriments: { sugars_100g: 2, salt_100g: 0.1 } };
+  const Q = (o, p) => M(P(Object.assign({}, S, o)), p || N);
+  const no = o => { const r = Q(o); return r.pct === null && r.level === 'unknown' && r.status === 'unknown'; };
+  ok(no({ ingredients_text_pl: '' }), 'alergia: brak składu → nie wiemy');
+  ok(no({ ingredients_text_pl: '', allergens_tags: ['en:milk'] }), 'alergia: brak składu, zaznaczony inny alergen → nie wiemy');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'Zucker, Palmöl, Haselnüsse 13%, Kakao' }), 'alergia: skład po niemiecku → nie wiemy');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'cukr, palmový olej, lískové ořechy 13%, mléko' }), 'alergia: skład po czesku → nie wiemy');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'цукор, фундук, горіхи' }), 'alergia: skład cyrylicą → nie wiemy');
+  ok(no({ ingredients_text_pl: 'mąka pszenna, woda,' }) && no({ ingredients_text_pl: 'mąka pszenna, woda, emulgator (' }) && no({ ingredients_text_pl: 'mąka pszenna, woda...' }), 'alergia: urwany skład → nie wiemy');
+  ok(Q({ ingredients_text_pl: '', ingredients_text: 'Zucker, Palmöl', allergens_tags: ['en:nuts'] }).status === 'fail', 'alergia: zaznaczony alergen liczy się także bez polskiego składu');
+  ok(Q({ ingredients_text_pl: 'cukier, orzechy laskowe,' }).status === 'fail', 'alergia: znaleziony w urwanym składzie → nie pasuje');
+  const full = Q({ ingredients_text_pl: 'mąka pszenna, woda, sól' });
+  ok(full.ask && full.level === 'ask' && /^Nie widać orzechów, sprawdź etykietę$/.test(full.label), 'alergia: pełny skład → „nie widać, sprawdź etykietę” (' + full.label + ')');
+  ok(!full.rows.some(r => r.kind === 'good' && r.exclude) && full.rows.some(r => /o śladach nie wiemy/.test(r.text)), 'alergia: bez „pasuje” w wyjaśnieniu, z informacją o śladach');
+  ok(!/o śladach nie wiemy/.test(JSON.stringify(Q({ ingredients_text_pl: 'mąka pszenna, woda. Może zawierać sezam.' }).rows)), 'alergia: baza zna ślady → bez „nie wiemy o śladach”');
+  ok(Q({ ingredients_text_pl: 'mąka pszenna, woda', traces_tags: ['en:nuts'] }).pct <= 35, 'alergia: ślady jak dotąd, najwyżej 35%');
+  ok(Q({ ingredients_text_pl: '', ingredients_text: 'Zucker, Weizen' }, { diet: ['glutenfree'] }).pct === null && Q({ ingredients_text_pl: 'ryż, woda, sól' }, { diet: ['glutenfree'] }).ask, 'dieta bezglutenowa: te same zasady co alergia');
+  ok(Q({ ingredients_text_pl: 'mąka pszenna, woda, sól' }, { diet: ['vegetarian'] }).ask === false && Q({ ingredients_text_pl: 'mąka, woda' }, { watch: ['sugar'] }).ask === false, 'bez alergii: bez zmian');
+  ok(Q({ ingredients_text_pl: 'mąka pszenna, woda, sól', nutriments: { sugars_100g: 60 } }, { allergens: ['nuts'], watch: ['sugar'] }).level === 'poor', 'alergia i dużo cukru: słabe dopasowanie, nie „sprawdź etykietę”');
+  ok(Q({ ingredients_text_pl: 'mąka, woda' }, { allergens: ['nuts', 'milk'] }).label === 'Nie widać orzechów i mleka, sprawdź etykietę', 'dwie alergie w jednym zdaniu');
+  // Produkt z kopii danych: bez tekstu składu, tylko znacznik ing_ok.
+  ok(no({ ingredients_text_pl: undefined, ing_ok: undefined, allergens_tags: ['en:milk'] }) && Q({ ingredients_text_pl: undefined, ing_ok: 1, allergens_tags: ['en:milk'] }).ask, 'kopia danych: znacznik pełnego składu decyduje');
+  const L = [P(Object.assign({}, S, { code: '5900000000101', ingredients_text_pl: '' })), P(Object.assign({}, S, { code: '5900000000102', ingredients_text_pl: 'mąka pszenna, woda' }))];
+  ok(D.rankForUser(L, N).map(x => x.pr.code).join() === '5900000000102', 'polecane: nie proponujemy produktu bez składu przy alergii');
+  ok(['mleko pasteryzowane, żywe kultury bakterii', '100% sok jabłkowy', 'cukier', 'woda, sól', 'kawa ziarnista', 'mleko', 'olej rzepakowy'].every(D.ingredientsReadable), 'polski skład rozpoznany');
+  ok(!['sugar, milk', 'Zucker', 'cukor, mlieko, čokoláda', 'zucchero, nocciole', 'cukrus, miltai', '', '  ', '12'].some(D.ingredientsReadable), 'obcy skład rozpoznany jako obcy'); }
 console.log(`unit-d: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

@@ -16,6 +16,16 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Alergia: „nie wiemy” zamiast „pasuje” (22.12.2026, wersja 3.0.35)
+
+- **Brak składu przy alergii:** „Nie wiemy, sprawdź etykietę”, bez procentu. Dawniej wystarczał inny alergen zaznaczony w bazie (np. mleko), żeby produkt „pasował” osobie z alergią na orzechy.
+- **Skład w obcym języku albo urwany:** też „nie wiemy”. Słowa alergenów znamy tylko po polsku (`ingredientsReadable` w `app/core.js`). Znaleziony alergen liczy się zawsze.
+- **Pełny skład bez alergenu:** „Nie widać orzechów, sprawdź etykietę” z szaroniebieskim znakiem etykiety. Nigdy „pasuje”, ✓ ani zieleń. Piszemy też, że o śladach nic nie wiemy.
+- **Rodzina:** ślady u jednej osoby są ważniejsze niż „nie wiemy” u innej i nie znikają z odpowiedzi.
+- Te same zasady: dieta bezglutenowa, listy „Najlepsze”, zamienniki, porównanie, wyszukiwarka, listy zakupów i „Ostatnio sprawdzone”. Osoby bez alergii: bez zmian.
+- Kopia danych ma znacznik `ing_ok` (pełny skład po polsku), a `data/meta.json` liczby `ingOk` i `allergensNoIng`.
+- Testy: `tests/unit-d.cjs`, `scripts/test_build_data.py`, nowy `tests/e2e-d-alergia.mjs`.
+
 ## Zaproś do testów i odznaki testerów (05.11.2026, wersja 3.0.34)
 - W czasie testów (do `CONFIG.testPhaseUntil` w `app/config.js`, teraz 31.03.2027) na górze Profilu jest karta **Zaproś znajomych do testów**.
   Przycisk otwiera okno udostępniania telefonu z tekstem i linkiem `lupka.app/testuj/` (na komputerze: kopiuje zaproszenie).

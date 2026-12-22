@@ -53,7 +53,7 @@
   A.cmpSuggestHtml = prod => {
     const p = A.cmpSuggest(prod); if (!p) return '';
     const g = A.groupMatch(p, analyze(p)), img = A.safeImg(p.image), ns = A.profile.noScores;
-    return `<div class="cmp-sug" id="cmpSug">${img ? `<img class="thumb${ns ? '' : A.ringStyle(g.pct)}" src="${esc(img)}" alt="">` : ''}<span class="grow"><small>PRZED CHWILĄ SPRAWDZIŁEŚ</small><b>${esc(p.name)}${!ns && g.pct != null ? ' · ' + g.pct + '%' : ''}</b></span>`
+    return `<div class="cmp-sug" id="cmpSug">${img ? `<img class="thumb${ns ? '' : A.ringStyle(g.pct, g.ask)}" src="${esc(img)}" alt="">` : ''}<span class="grow"><small>PRZED CHWILĄ SPRAWDZIŁEŚ</small><b>${esc(p.name)}${!ns && g.ask ? ' · sprawdź etykietę' : !ns && g.pct != null ? ' · ' + g.pct + '%' : ''}</b></span>`
       + `<button class="btn btn-dark btn-sm" type="button" data-act="cmp-pair" data-code="${esc(p.code)}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h14l-4-4M20 16H6l4 4"/></svg>Porównaj</button></div>`;
   };
 
@@ -95,7 +95,7 @@
       if (!n) return;
       const cells = items.map(x => { const m = personalMatch(x.p, x.an, p); const s = m.status;
         return s === 'fail' ? { v: 1, t: 'zawiera: ' + ((m.match && m.match.fails) || []).map(f => String(f.label).toLowerCase()).join(', '), bad: true }
-          : s === 'traces' ? { v: 0.5, t: 'może zawierać' } : s === 'unknown' ? { v: null, t: 'nie wiemy' } : { v: 0, t: 'nie zawiera' }; });
+          : s === 'traces' ? { v: 0.5, t: 'może zawierać' } : s === 'unknown' ? { v: null, t: 'nie wiemy' } : m.match && m.match.ask ? { v: 0, t: 'nie widać', ask: true } : { v: 0, t: 'nie zawiera' }; });
       rows.push({ t: (fam ? nameOf(r) + ': ' : '') + 'nie je', who: '', dir: -1, bin: true, cells });
     });
     if (!keys.includes('protein')) rows.push({ t: 'Białko', who: '', dir: 1, cells: items.map(x => { const v = (x.p.nutriments || {}).proteins; return { v: v == null ? null : v, t: v == null ? '–' : fmt(v) + ' g' }; }) });
@@ -109,7 +109,7 @@
       const best = r.dir > 0 ? Math.max(...vals) : Math.min(...vals);
       r.cells.forEach(c => {
         if (c.v == null) return;
-        c.good = c.v === best;
+        c.good = c.v === best && !c.ask; // 3.0.35: „nie widać” przy alergii to nie zielona kropka
         c.worse = !c.good && (r.bin ? c.v >= 1 : r.dir > 0 ? c.v < best / 1.5 : c.v > Math.max(best * 1.5, best + 0.0001) && c.v - best >= (best < 1 ? 0.3 : 1));
       });
     });
@@ -140,12 +140,12 @@
     const whoLbl = !fam ? 'dla Ciebie' : who === 'all' ? (off.length ? fam.length + (fam.length < 5 ? ' osoby' : ' osób') : 'rodzina') : who === 'me' ? 'dla Ciebie' : (fam.find(r => r.id === who) || {}).name;
     const lbl = x => x.bad ? x.m.label || 'Nie pasuje' : (who === 'all' ? x.m.label : x.m.label);
     const cols = items.length;
-    const card = (x, i) => { const img = A.safeImg(x.p.image), pct = x.m.pct, c = pct != null ? A.scoreColor(pct) : null;
+    const card = (x, i) => { const img = A.safeImg(x.p.image), pct = x.m.pct, c = x.m.ask ? '#A9B6C7' : pct != null ? A.scoreColor(pct) : null;
       return `<a class="cmp-card${i === best ? ' best' : ''}${x.bad ? ' bad' : ''}" href="#/p/${esc(x.code)}">${i === best ? `<span class="cmp-crown">${unsure ? 'Pełniejsze dane' : 'Lepszy wybór'}</span>` : ''}
         ${img ? `<span class="cmp-plate${ns || pct == null ? '' : ' has-score'}"${ns || pct == null ? '' : ` style="--sc:${c};--pdeg:${Math.max(4, Math.round(pct * 3.6))}deg"`}><img src="${esc(img)}" alt=""></span>` : `<span class="cmp-plate noimg">${art('dept_' + departmentFor(x.p), 54)}</span>`}
-        ${ns ? '' : `<span class="cmp-badge"${pct != null ? A.pctStyle(pct) : ''}><b>${x.bad ? '✕' : pct == null ? '?' : pct + '%'}</b><span>${esc(whoLbl)}</span></span>`}
+        ${ns ? '' : `<span class="cmp-badge"${pct != null ? A.pctStyle(pct, x.m.ask) : ''}><b>${x.bad ? '✕' : pct == null ? '?' : pct + '%'}</b><span>${esc(whoLbl)}</span></span>`}
         <span class="cmp-name">${A.splitName(x.p.name)}</span><span class="cmp-meta">${esc([x.p.brand, x.p.quantity].filter(Boolean).join(' · '))}</span>
-        <span class="cmp-lbl"${x.bad ? ' style="color:#7A1A13"' : pct != null ? ` style="${A.pctText(pct)}"` : ''}>${esc(lbl(x))}</span>${x.gaps.length && !x.bad ? `<span class="cmp-gap">wynik wstępny: brak ${esc(x.gaps.join(' i '))}</span>` : ''}</a>`; };
+        <span class="cmp-lbl"${x.bad ? ' style="color:#7A1A13"' : pct != null ? ` style="${A.pctText(pct, x.m.ask)}"` : ''}>${esc(lbl(x))}</span>${x.gaps.length && !x.bad ? `<span class="cmp-gap">wynik wstępny: brak ${esc(x.gaps.join(' i '))}</span>` : ''}</a>`; };
     const nm = x => x.p.name;
     let vh, vs, vtone;
     if (allBad) { vh = 'Żaden nie pasuje'; vs = items.map(x => nm(x) + ': ' + lbl(x)).join(' · '); vtone = 'bad'; }
@@ -155,13 +155,14 @@
       const oth = items.filter((x, i) => i !== bi && x.gaps.length && !x.bad);
       vs = (oth.length === 1 ? `${nm(oth[0])}: nie możemy go w pełni ocenić – w bazie brakuje ${oth[0].gaps.join(' i ')}.` : oth.map(x => `${nm(x)}: brakuje ${x.gaps.join(' i ')}`).join(' · ') + '.') + ' Sprawdź etykietę.'; vtone = 'tie'; }
     else { vh = 'Lepszy wybór' + (!fam ? ' dla Ciebie' : who === 'all' ? (fam.length === 2 ? ' dla Was obojga' : ' dla wszystkich') : who === 'me' ? ' dla Ciebie' : ' · ' + whoLbl) + ': ' + nm(B);
-      vs = items.filter((x, i) => i !== bi).map(x => nm(x) + ': ' + (x.bad || ns || x.m.pct == null ? lbl(x).replace(/^./, c => c.toLowerCase()) : x.m.pct + '%')).join(' · '); vtone = 'ok'; }
+      vs = items.filter((x, i) => i !== bi).map(x => nm(x) + ': ' + (x.bad || ns || x.m.pct == null ? lbl(x).replace(/^./, c => c.toLowerCase()) : x.m.pct + '%')).join(' · '); vtone = 'ok';
+      if (B.m.ask) { vs += ' · ' + nm(B) + ': sprawdź etykietę'; vtone = 'tie'; } } // 3.0.35
     const vc = vtone === 'ok' && B.m.pct != null ? A.scoreColor(B.m.pct) : null;
     const chips = fam ? `<div class="chips cmp-who" role="group" aria-label="Wynik dla">${[['all', off.length ? 'Wybrani' : 'Wszyscy']].concat(fam.map(r => [r.id, nameOf(r)])).map(([k, l]) => `<button class="cat-tab" type="button" data-act="cmp-who" data-who="${esc(k)}" aria-pressed="${k === who}">${esc(l)}</button>`).join('')}</div>` : '';
     const grid = `style="grid-template-columns:${cols === 2 ? '1fr 1fr' : '1fr 1fr 1fr'}"`, rgrid = `style="grid-template-columns:${cols === 2 ? 'minmax(84px,.9fr) 1fr 1fr' : 'minmax(74px,.8fr) 1fr 1fr 1fr'}"`;
     const famTable = fam ? `<div class="panel cmp-tab"><span class="cmp-k">Dla kogo</span>${fam.map(r => `<div class="cmp-row" ${rgrid}><b>${esc(nameOf(r))}</b>${items.map(x => { const s = A.personState(x.p, x.an, r.p);
-        const v = s.st === 'bad' ? '✕' : s.st === 'unk' ? '?' : ns ? (s.st === 'ok' ? 'pasuje' : 'słabo') : s.pm.pct + '%';
-        return `<span class="cmp-cell"><span class="cmp-chip"${s.st === 'bad' ? ' style="background:#FDE6E1"' : s.st === 'unk' || ns ? '' : A.pctStyle(s.pm.pct)}>${esc(v)}</span>${s.st === 'ok' ? '' : `<small>${esc(s.why)}</small>`}</span>`; }).join('')}</div>`).join('')}</div>` : '';
+        const v = s.st === 'bad' ? '✕' : s.st === 'unk' ? '?' : s.st === 'ask' ? 'etykieta' : ns ? (s.st === 'ok' ? 'pasuje' : 'słabo') : s.pm.pct + '%';
+        return `<span class="cmp-cell"><span class="cmp-chip"${s.st === 'bad' ? ' style="background:#FDE6E1"' : s.st === 'unk' || ns ? '' : A.pctStyle(s.pm.pct, s.st === 'ask')}>${esc(v)}</span>${s.st === 'ok' ? '' : `<small>${esc(s.why)}</small>`}</span>`; }).join('')}</div>`).join('')}</div>` : '';
     const rows = diffRows(items, fam);
     const diff = `<div class="panel cmp-tab"><span class="cmp-k">Co je różni · na 100 g</span>${rows.map(r => `<div class="cmp-row" ${rgrid}><span class="cmp-rt"><b>${esc(r.t)}</b>${r.who ? `<small>${esc(r.who)}</small>` : ''}</span>${r.cells.map(c => `<span class="cmp-val${c.good ? ' good' : ''}${c.worse || c.bad ? ' worse' : ''}">${esc(c.t)}</span>`).join('')}</div>`).join('')}
       <p class="small muted" style="margin:6px 0 0">Zielona kropka: lepsza wartość. Najpierw to, czego pilnujecie.</p></div>`;
@@ -226,9 +227,9 @@
   function rowHtml(x) {
     const img = A.safeImg(x.pr.image), ns = A.profile.noScores, bad = x.m.status === 'fail', pct = x.m.pct;
     return `<div class="item srch-item${bad ? ' dim' : ''}"><a href="#/p/${esc(x.pr.code)}" class="row grow" style="text-decoration:none;color:inherit;min-width:0">
-      ${img ? `<img class="thumb${ns || pct == null ? '' : A.ringStyle(pct)}" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}
-      <span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.pr.quantity].filter(Boolean).join(' · '))}</span><span class="t2 srch-lbl"${bad ? ' style="color:#7A1A13"' : pct != null ? ` style="${A.pctText(pct)}"` : ''}>${esc(!bad && pct != null && A.dataGaps(x.pr).length ? A.preLabel(x.m.label) : x.m.label)}</span></span>
-      ${ns ? '' : `<span class="pct"${bad ? ' style="background:#FDE6E1"' : A.pctStyle(pct)}>${bad ? '✕' : pct == null ? '–' : pct + '%'}</span>`}</a>${A.cmpBtnHtml(x.pr.code, x.pr.name)}</div>`;
+      ${img ? `<img class="thumb${ns || pct == null ? '' : A.ringStyle(pct, x.m.ask)}" src="${esc(img)}" alt="" loading="lazy">` : `<span class="thumb">${art('dept_' + departmentFor(x.pr), 34)}</span>`}
+      <span class="grow"><span class="t1">${esc(x.pr.name)}</span><span class="t2">${esc([x.pr.brand, x.pr.quantity].filter(Boolean).join(' · '))}</span><span class="t2 srch-lbl"${bad ? ' style="color:#7A1A13"' : pct != null ? ` style="${A.pctText(pct, x.m.ask)}"` : ''}>${esc(!bad && pct != null && !x.m.ask && A.dataGaps(x.pr).length ? A.preLabel(x.m.label) : x.m.label)}</span></span>
+      ${ns ? '' : `<span class="pct"${bad ? ' style="background:#FDE6E1"' : A.pctStyle(pct, x.m.ask)}>${bad ? '✕' : pct == null ? '–' : pct + '%'}</span>`}</a>${A.cmpBtnHtml(x.pr.code, x.pr.name)}</div>`;
   }
   function drawResults(q, list, state) {
     const box = A.$('srchRes'); if (!box) return;
