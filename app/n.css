@@ -62,7 +62,8 @@ body.n-full #scr-product{padding:0;margin:0;max-width:none}
 .ns svg{width:78%;height:78%}.ns path{fill:none;stroke:var(--t,#fff);stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
 .nt-no,.nt-no .nt-t{color:#fff}.nt-no{--t:#C5281A;background:#C5281A}.nt-no .ns{background:#fff}
 .nt-soft{--t:#FFC6BA;background:#FFC6BA}.nt-warn,.nt-trace{--t:#FFD452;background:#FFD452}.nt-mid{--t:#FFF0BF;background:#FFF0BF}.nt-yes{--t:#9BE8B6;background:#9BE8B6}
-.nt-unk,.nt-na{--t:#CBD7E5;background:#CBD7E5;border:3px dashed #10243E}.nt-ask{--t:#D8F3E1;background:#D8F3E1;border:3px solid #10243E}
+.nt-unk,.nt-na{--t:#CBD7E5;background:#CBD7E5;border:3px dashed #10243E}.nt-ask{--t:#FFF;background:#FFF;border:3px solid #10243E}.nt-ask.seen{--t:#D8F3E1;background:#D8F3E1}
+/* 3.0.38: biały kafel = „sprawdź etykietę”. Zielony dopiero, gdy ktoś potwierdził etykietę. */
 .nt-ask.changed{--t:#FFD452;background:#FFD452}
 .nt-plain{background:var(--n-card);color:var(--n-ink)}
 .nt-ghost{flex:0 1 auto;min-height:15rem;background:var(--n-card);color:var(--n-ink);border:3px dashed var(--n-ink);--t:var(--n-card)}.nt-ghost .ns{width:92px;background:var(--n-ink)}.nt-ghost .nt-t>span{font-weight:400;line-height:1.35;margin-top:.5rem}
@@ -158,3 +159,9 @@ body.look-n.n-full .toast .toast-btn,body.look-n.n-full .toast a{min-height:3rem
 /* duży tekst: przyciski płyną z treścią, kafle jeden pod drugim */
 body.n-large .n-foot{position:static}body.n-large .n-row{flex-direction:column}body.n-large .n-row>.nt{flex:1 0 auto}body.n-large .nt-half .nt-t{flex:1}body.n-large .nt-half{flex-direction:row}body.n-large .nt .ns{width:64px !important}
 @media (prefers-reduced-motion:reduce){.n *,.n,.look-n .scanner *{animation:none !important;transition:none !important}}
+
+/* 3.0.38: z czego jest ocena składu */
+.n .n-how{margin-top:.5rem;font-size:1rem;line-height:1.35}.n table.n-how th small{display:block;font-size:1rem;line-height:1.25}.n table.n-how td:nth-child(2){font-size:1.375rem;font-weight:700}.n table.n-how td:last-child{width:6rem}
+/* z oceną pod spodem kafle mają mniejsze znaki, żeby ocena mieściła się na ekranie */
+.n-tiles.tight .nt-big .ns{width:clamp(64px,10vh,92px)}.n-tiles.tight .nt-half .ns{width:clamp(40px,6.6vh,64px)}.n-tiles.tight .nt-wide .ns{width:clamp(52px,8.5vh,80px)}
+.n-scorecard{scroll-margin-top:12px}body.n-large .n table.n-how tr{display:flex;flex-wrap:wrap;gap:0 1rem;border-top:1px solid var(--n-sec)}body.n-large .n table.n-how :is(th,td){border:0;padding:.3rem 0;width:auto;overflow-wrap:anywhere}body.n-large .n table.n-how th{flex:1 0 100%}

@@ -16,6 +16,17 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowy wygląd: odpowiedź, gdy nikt nie ma wykluczeń (22.12.2026, wersja 3.0.38)
+
+Zmiana tylko w nowym wyglądzie (link `?wyglad=nowy`).
+
+- Rodzina bez wykluczeń i alergii widzi, co jest w produkcie („Dużo cukru i tłuszczu”, „Nic w nadmiarze”), a nie „Pasuje wszystkim”. Tak samo kosmetyki bez ustawień.
+- Gdy czegoś jest dużo albo ocena składu jest poniżej 50, przycisk podaje lepszy produkt z tej samej kategorii z konkretem: „cukier 4,6 g zamiast 56,3 g”. Warunki: ocena co najmniej 50 i o 10 wyższa, wyraźnie mniej tego składnika, pasuje wszystkim.
+- „Ogólna ocena składu” jest widoczna zawsze, oprócz ostrzeżeń o alergii i śladach. W „Pełnym składzie” widać, z czego się składa (60/30/10%).
+- Gdy produkt nie łamie wykluczeń, ale ocena jest poniżej 50: „Pasuje, ale słaby skład”.
+- „Sprawdź etykietę” (alergia, w bazie nic nie widać) ma biały kafel z ramką i taki sam nagłówek. Dawniej jasnozielony i „Nie widać przeszkód”, co sugerowało, że jest w porządku. Zielenieje dopiero po potwierdzeniu etykiety.
+- Kod: `noRules`, `wantsBetter`, `betterPick`, `scoreHtml`, `scoreCard` w `app/ui-n.js`.
+
 ## Więcej nazw alergenów w składzie (22.12.2026, wersja 3.0.37)
 
 Aplikacja szuka w składzie więcej nazw, gdy baza sama nie zaznaczyła alergenu. Dotyczy obu wyglądów.

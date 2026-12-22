@@ -48,11 +48,11 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
 // 2. Rodzina: Kuba (orzechy), Ola (cukier), Marek (wegetarianin).
 { const p = await mk(b, { fam: FAM, off }); await p.go(K.krem, 1700);
   ok((await tiles(p)).join(' | ') === 'no:Kuba orzechy laskowe | warn:Ola dużo cukru | yes:Marek bez mięsa', 'krem: ' + (await tiles(p)).join(' | '));
-  ok(/^Zamień na: Krem słonecznikowy z kakao nie widać przeszkód Weź mimo to$/.test(await foot(p)), 'zamiennik na przycisku: ' + await foot(p));
+  ok(/^Zamień na: Krem słonecznikowy z kakao sprawdź etykietę Weź mimo to$/.test(await foot(p)), 'zamiennik na przycisku: ' + await foot(p));
   await p.go(K.trace); ok(await h1(p) === 'Ślady orzechów' && /^trace:Kuba mogą być orzechy/.test((await tiles(p))[0]) && await foot(p) === 'Zostawiam Biorę mimo śladów', 'ślady: ' + (await tiles(p))[0]);
   for (const [k, n] of [[K.milk, 'brak składu, w bazie tylko „mleko”'], [K.de, 'skład po niemiecku'], [K.unk, 'brak składu']]) { await p.go(k); const t = await tiles(p); ok(await h1(p) === 'Nie wiemy' && t[0] === 'unk:Kuba orzechy?' && /^Sfotografuj skład/.test(await foot(p)), n + ': nie wiemy: ' + t.join(' | ')); }
   await p.go(K.full); const t = await tiles(p);
-  ok(await h1(p) === 'Nie widać przeszkód' && t[0] === 'ask:Kuba W składzie z bazy nie ma orzechów. Sprawdź etykietę.' && t[1] === 'yes:Ola i Marek mało cukru, bez mięsa' && !/pasuje|%/i.test(await p.innerText('.n')), 'pełny skład: alergik bez „pasuje”, bez procentów: ' + t.join(' | '));
+  ok(await h1(p) === 'Sprawdź etykietę' && await p.evaluate(() => getComputedStyle(document.querySelector('.nt-ask')).backgroundColor) === 'rgb(255, 255, 255)' && t[0] === 'ask:Kuba W składzie z bazy nie ma orzechów. Sprawdź etykietę.' && t[1] === 'yes:Ola i Marek mało cukru, bez mięsa' && !/pasuje|%/i.test(await p.innerText('.n')), 'pełny skład: alergik bez „pasuje”, bez procentów: ' + t.join(' | '));
   ok(await foot(p) === 'Sprawdzam etykietę Biorę, sprawdzę w domu', 'przyciski: ' + await foot(p));
   await p.click('[data-n=label]'); await p.waitForTimeout(200); ok(/orzechy laskowe włoskie migdały/.test(one(await p.innerText('.n-words'))), 'słowa do znalezienia na opakowaniu');
   await p.click('[data-n=label-ok]'); await p.waitForTimeout(400); let sh = (await LS(p, 'shelves')).shelves[0].items.find(i => i.code === K.full);
@@ -66,7 +66,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
 { const p = await mk(b, { fam: FAM, off }); await p.goto(p.U + '#/polki'); await p.waitForTimeout(400); await p.go(K.krem, 1700);
   await p.click('.n-tiles .nt >> nth=0'); await p.waitForTimeout(200); ok(await p.innerText('mark.m-no') === 'orzechy laskowe 13%' && /Ślady nie wiemy/.test(one(await p.innerText('.n-facts'))), 'Dlaczego: składnik Kuby zaznaczony');
   await p.click('[data-n=who] >> nth=0'); await p.waitForTimeout(200); ok(await p.innerText('mark') === 'cukier' && /56,3 g w 100 g/.test(await p.innerText('.n-txt')), 'Dlaczego: Ola i cukier');
-  await p.click('[data-n=full]'); await p.waitForTimeout(200); ok(/orzechy laskowe 13%\s*Kuba: alergia/.test(await p.innerText('.n-rows')) && /539 kcal/.test(await p.innerText('.n table')), 'pełny skład i wartości');
+  await p.click('[data-n=full]'); await p.waitForTimeout(200); ok(/orzechy laskowe 13%\s*Kuba: alergia/.test(await p.innerText('.n-rows')) && /539 kcal/.test(await p.innerText('.n table:not(.n-how)')), 'pełny skład i wartości');
   await p.goBack(); await p.waitForTimeout(150); ok(await h1(p) === 'Dlaczego?', 'Wstecz: Dlaczego'); await p.goBack(); await p.waitForTimeout(150); ok(await h1(p) === 'Nie dla Kuby', 'Wstecz: odpowiedź');
   await p.click('[data-n=swap]'); await p.waitForTimeout(1200); let it = (await LS(p, 'shelves')).shelves[0].items.map(i => i.code); ok(/Zamiast: Krem orzechowy/.test(await p.innerText('.n-head')) && it.includes(K.slon), 'zamiana: nowy produkt na liście');
   await p.click('[data-n=unswap]'); await p.waitForTimeout(1200); it = (await LS(p, 'shelves')).shelves[0].items.map(i => i.code); ok(await h1(p) === 'Nie dla Kuby' && !it.includes(K.slon), 'zamiana cofnięta');
@@ -77,13 +77,22 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
 // 4. Jedna osoba, nowa osoba, kosmetyk, tryb bez ocen, własny składnik.
 { let p = await mk(b, { me: { allergens: ['nuts'], watch: ['sugar'], diet: ['vegetarian'] } }); await p.go(K.krem, 1700);
   ok(await h1(p) === 'Nie dla Ciebie' && (await tiles(p)).join(' | ') === 'no:Orzechy są, a masz alergię | warn:Cukier dużo, 56,3 g | yes:Mięso nie ma', 'jedna osoba: powody zamiast imion: ' + (await tiles(p)).join(' | ')); await p.context().close();
-  p = await mk(b, {}); await p.go(K.krem); ok(await h1(p) === 'Dużo cukru i tłuszczu' && /Powiedz, czego nie jesz/.test(await foot(p)), 'nowa osoba: ' + await h1(p)); await p.go(K.full); ok(await h1(p) === 'Nic w nadmiarze', 'nowa osoba, spokojny produkt'); await p.context().close();
-  p = await mk(b, { me: { diet: ['vegetarian'] } }); await p.go(K.krem); ok(await h1(p) === 'Pasuje Ci' && /Ogólna ocena składu: \d+ na 100/.test(await p.innerText('.n')), 'zielona odpowiedź nie ukrywa słabej oceny składu'); await p.context().close();
+  p = await mk(b, {}); await p.go(K.krem); ok(await h1(p) === 'Dużo cukru i tłuszczu' && /Zamień na/.test(await foot(p)), 'nowa osoba: ' + await h1(p)); await p.go(K.full); ok(await h1(p) === 'Nic w nadmiarze' && /Powiedz, czego nie jesz/.test(await foot(p)), 'nowa osoba, spokojny produkt'); await p.context().close();
+  p = await mk(b, { me: { diet: ['vegetarian'] } }); await p.go(K.krem); ok(await h1(p) === 'Pasuje, ale słaby skład' && /Ogólna ocena składu: \d+ na 100/.test(await p.innerText('.n')), 'zielona odpowiedź nie ukrywa słabej oceny składu'); await p.context().close();
   p = await mk(b, { fam: FAM, off, me: { noScores: true } }); await p.go(K.krem); const t = await tiles(p); ok(t[0] === 'no:Kuba orzechy laskowe' && t.includes('plain:Cukier 56,3 g w 100 g') && !/dużo cukru/.test(t.join()), 'tryb bez ocen: ' + t.join(' | ')); await p.context().close();
   p = await mk(b, { me: { cosmetic: ['fragrance'] } }); await p.go(K.cos); ok(await h1(p) === 'Uwaga, zapachy' && /limonene, linalool|parfum/i.test((await tiles(p))[0]), 'kosmetyk: ' + (await tiles(p)).join()); await p.context().close();
   p = await mk(b, { fam: FAM, off }); await p.go(K.cos); ok(await h1(p) === 'Sprawdź etykietę' && !/Pasuje/.test(await p.innerText('.n')), 'kosmetyk i alergia: nie udajemy, że sprawdziliśmy'); await p.context().close();
-  p = await mk(b, { me: { custom: ['kakao'] } }); await p.go(K.krem, 1500); ok(await h1(p) === 'Nie dla Ciebie', 'własny składnik jest'); await p.go(K.full); ok(await h1(p) === 'Nie widać przeszkód', 'własny składnik: nie widać, sprawdź etykietę');
+  p = await mk(b, { me: { custom: ['kakao'] } }); await p.go(K.krem, 1500); ok(await h1(p) === 'Nie dla Ciebie', 'własny składnik jest'); await p.go(K.full); ok(await h1(p) === 'Sprawdź etykietę', 'własny składnik: nie widać, sprawdź etykietę');
   ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); }
+
+// 4a. Rodzina bez wykluczeń: co jest w produkcie zamiast „Pasuje wszystkim”, lepszy produkt z konkretem, ocena zawsze widoczna.
+{ const F0 = [{ id: 'k', name: 'Kuba', p: {} }, { id: 'o', name: 'Ola', p: {} }]; let p = await mk(b, { fam: F0 }); await p.go(K.krem, 1900);
+  ok(await h1(p) === 'Dużo cukru i tłuszczu' && /Ogólna ocena składu: 30 na 100/.test(await p.innerText('.n')), 'bez wykluczeń: ' + await h1(p)); ok(/Zamień na: Krem słonecznikowy z kakao cukier 4,6 g zamiast 56,3 g/.test(await foot(p)), 'lepszy produkt: ' + await foot(p));
+  const v = await p.evaluate(() => { const r = document.querySelector('.n-score').getBoundingClientRect(), f = document.querySelector('.n-foot').getBoundingClientRect(); return r.bottom <= f.top + 1; }); ok(v, 'ocena mieści się nad przyciskami');
+  await p.click('.n-score button'); await p.waitForTimeout(200); ok(await p.evaluate(() => document.querySelector('.n-scorecard').getBoundingClientRect().top < 400) && /Nutri-Score E\s*0\s*waga 60%/.test(one(await p.innerText('.n-how'))), 'z czego jest ocena'); await p.goBack(); await p.waitForTimeout(200);
+  await p.click('[data-n=swap]'); await p.waitForTimeout(1200); ok(await h1(p) === 'Nic w nadmiarze' && /Zamiast: Krem orzechowy/.test(await p.innerText('.n-head')), 'zamiana bez wykluczeń: ' + await h1(p)); await p.click('[data-n=unswap]'); await p.waitForTimeout(1000); ok(await h1(p) === 'Dużo cukru i tłuszczu', 'zamiana cofnięta');
+  await p.go(K.cos); ok(!/Pasuje/.test(await h1(p)), 'kosmetyk bez ustawień: ' + await h1(p)); ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close();
+  p = await mk(b, { fam: F0, me: { noScores: true } }); await p.go(K.krem, 1500); ok(!/Ogólna ocena|Zamień na/.test(await p.innerText('.n')), 'tryb bez ocen: bez oceny i zamiennika'); await p.context().close(); }
 
 // 5. Nieznany produkt: skład wpisany i ze zdjęcia (atrapa odczytu), nic nie wychodzi na serwer.
 { const p = await mk(b, { fam: FAM, off }), out = []; p.on('request', r => { if (r.method() === 'POST' && !/goatcounter/.test(r.url())) out.push(r.url()); });
