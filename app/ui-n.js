@@ -9,10 +9,12 @@
   /* ---------- Przełącznik ---------- */
   try {
     const u = new URL(location.href), w = (u.searchParams.get('wyglad') || '').toLowerCase();
-    if (w === 'nowy' || w === 'stary') { A.store.set('look', w); u.searchParams.delete('wyglad'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
+    if (w === 'nowy' || w === 'stary') { A.store.set('look', w); N.told = w; u.searchParams.delete('wyglad'); history.replaceState(null, '', u.pathname + u.search + u.hash); }
   } catch (e) { }
   const saved = A.store.get('look', '');
   N.on = saved === 'nowy' || (A.CFG.newLook === true && saved !== 'stary');
+  // Adres po włączeniu wraca do /app/, więc mówimy, że się udało i gdzie to widać.
+  if (N.told) addEventListener('load', () => setTimeout(() => A.toast(N.told === 'nowy' ? 'Nowy wygląd włączony. Zobaczysz go w skanerze i po skanie.' : 'Wrócił stary wygląd.', '', 8000), 1800));
   N.set = on => { A.store.set('look', on ? 'nowy' : 'stary'); location.reload(); };
   if (!N.on) return;
 
@@ -70,9 +72,12 @@
   }
   const isSep = t => /^[,;:()[\].]$/.test(t);
   const MILK_WORDS = PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words;
+  /* 3.0.39: te same rzeczy nazwane w obcym języku, tylko do zaznaczenia w składzie. */
+  const F_KEY = new Map(PROFILE_OPTIONS.allergens.map(x => [x.words, x.key])), F_SUGAR = /(^|[^a-z])(sugar|zucker|sucre |zucchero|azucar|cukr|cukor|glucose|fructose|syrup|sirup|sirop)/, F_PALM = /(^|[^a-z])palm/;
+  const hitF = (seg, words) => F_KEY.has(words) ? foreignHas(seg, F_KEY.get(words)) : words === SUGAR_WORDS ? F_SUGAR.test(fold(seg) + ' ') : words === W.palm.words && F_PALM.test(fold(seg));
   const hit = (seg, words) => { const c = cleanForMatch(seg); return Array.isArray(words) ? words.some(w => c.includes(' ' + fold(w))) || (words === MILK_WORDS && hasButter(seg)) : hasWords(c, words); };
   function sides(prod) {
-    const ing = String(prod.ingredients || ''), at = fold(ing).search(/moze zawierac|produkt moze zawierac/);
+    const ing = String(prod.ingredients || ''), at = traceAt(ing);
     return at >= 0 ? [ing.slice(0, at), ing.slice(at)] : [ing, ''];
   }
   const tidy = t => t.replace(/\s*\d+([.,]\d+)?\s*%/g, '').replace(/[*_•]/g, '').replace(/\s+/g, ' ').trim();
@@ -228,11 +233,13 @@
     if (cur.local || p.localIngr) return p.via === 'photo' ? 'Skład z Twojego zdjęcia' : 'Skład wpisany przez Ciebie';
     if (A.profile.noScores) return 'Tryb bez ocen';
     if (!has && !(cur.snapshot && p.ingOk)) return p.kind === 'cosmetic' ? 'Nie ma składu w bazie kosmetyków' : 'Nie ma składu w bazie';
-    if (has && p.kind !== 'cosmetic' && !ingredientsReadable(p.ingredients)) return 'Skład w bazie jest urwany albo w obcym języku';
+    if (has && p.kind !== 'cosmetic' && !ingredientsReadable(p.ingredients)) return ingredientsState(p.ingredients) === 'cut' ? 'Skład w bazie jest urwany' : 'Skład w bazie nie jest po polsku';
     if (cur.cached) return 'Zapisane wcześniej w telefonie';
     return (p.kind === 'cosmetic' ? 'Skład z bazy kosmetyków' : 'Skład z bazy') + when;
   };
 
+  /* 3.0.39: następny skan zawsze pod ręką, także przy „Nie dla Kuby”. */
+  const SCAN = '<button class="n-scan" type="button" data-n="scan" aria-label="Skanuj"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button>';
   /* Nagłówek odpowiedzi. */
   function headOf(cur, ppl, solo, seen) {
     const top = ppl[0], k = top.k, act = A.activeRows().length, off = A.offRows().length, r0 = solo ? top.rs[0] : null;
@@ -355,7 +362,7 @@
     const list = ppl.length ? ppl : [{ id: 'me', me: true, name: 'Ty', rs: [], k: 'yes', why: '', asks: [], look: '' }];
     const seen = N.seen(cur, list), t = tilesOf(cur, list, solo, seen), off = A.offRows();
     const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (p.name || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
-    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${rbtn('more', 'Więcej', DOTS)}</div>
+    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${SCAN}${rbtn('more', 'Więcej', DOTS)}</div>
       <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : p.name || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
@@ -410,16 +417,17 @@
     const sel = items.find(t => t.id === cur.narg) || items[0]; if (!sel) return answer(cur);
     const rs = solo ? cur.nPpl[0].rs.filter(r => sel.id === 'yes' ? r.k === 'yes' : r.k === sel.k && (r.k === 'ask' || (r.k === 'unk' && r.al) || r.t === sel.id.split('|')[1])) : cur.nPpl.find(x => x.id === sel.id).rs;
     const bad = rs.filter(r => ['no', 'trace', 'soft', 'warn', 'mid'].includes(r.k) && r.words), top = rs[0] || { k: 'yes' }, has = !!String(p.ingredients || '').trim(), [main, tr] = sides(p);
+    const st = has && !(cur.local || p.localIngr) ? ingredientsState(p.ingredients) : '', alien = has && ingredientsState(p.ingredients) === 'foreign';
     let any = false; const now = N.seen(cur, cur.nPpl) === 'now', ok = t => t.k === 'ask' && now ? ' seen' : '';
-    const paint = (txt, isTr) => cut(txt).map(t => { if (isSep(t)) return esc(t); const r = bad.find(x => (isTr ? x.k === 'trace' : x.k !== 'trace') && hit(t, x.words)); if (!r) return esc(t); any = true; return ` <mark class="m-${r.k}">${esc(t.trim())}</mark>`; }).join('');
+    const paint = (txt, isTr) => cut(txt).map(t => { if (isSep(t)) return esc(t); const r = bad.find(x => (isTr ? x.k === 'trace' : x.k !== 'trace') && (hit(t, x.words) || (alien && hitF(t, x.words)))); if (!r) return esc(t); any = true; return ` <mark class="m-${r.k}">${esc(t.trim())}</mark>`; }).join('');
     const body = paint(main, false) + (tr ? ' ' + paint(tr, true) : '');
     const src = cur.local || p.localIngr ? (p.via === 'photo' ? 'z Twojego zdjęcia' : 'wpisany przez Ciebie') : has ? 'z bazy, sprawdź etykietę' : cur.snapshot && p.ingOk ? 'bez połączenia' : 'brak w bazie';
     const al = rs.filter(r => r.al), g = askNames(uniq(al.map(r => r.gen))), per = p.drink ? '100 ml' : '100 g';
-    const note = top.note || (top.k === 'no' ? (any ? '' : `Baza zaznacza alergen: ${low(top.t)}. W tekście składu go nie widać.`) : top.k === 'trace' ? (any ? 'Tak podaje producent.' : `Baza zaznacza możliwe ślady: ${low(top.t)}.`) : top.k === 'unk' ? (top.al ? `Poszukaj na opakowaniu: ${g}.` : top.watch ? 'Baza nie podaje tej wartości.' : 'Sprawdź to na opakowaniu.') : top.k === 'ask' ? `W składzie nie ma ${g}. Decyduje etykieta.` : top.cell && top.value ? { warn: 'To dużo: ', mid: 'Średnio: ', yes: 'To mało: ' }[top.k] + `${top.value} w ${per}.` : top.k === 'yes' ? 'Nie ma tu nic, co przeszkadza.' : '');
+    const note = top.note || (top.k === 'no' ? (any ? (alien ? `Skład nie jest po polsku. Zaznaczone słowo oznacza: ${low(top.t)}.` : '') : alien ? `Baza zaznacza alergen: ${low(top.t)}. Skład nie jest po polsku i nie umiemy wskazać tego słowa.` : `Baza zaznacza alergen: ${low(top.t)}. W tekście składu go nie widać.`) : top.k === 'trace' ? (any ? 'Tak podaje producent.' : `Baza zaznacza możliwe ślady: ${low(top.t)}.`) : top.k === 'unk' ? (top.al ? (st === 'foreign' ? `Skład nie jest po polsku. Nie znaleźliśmy w nim ${g}, ale nie mamy pewności. Sprawdź polską etykietę.` : st === 'cut' ? `Skład w bazie jest urwany. Poszukaj na opakowaniu: ${g}.` : `Poszukaj na opakowaniu: ${g}.`) : top.watch ? 'Baza nie podaje tej wartości.' : 'Sprawdź to na opakowaniu.') : top.k === 'ask' ? `W składzie nie ma ${g}. Decyduje etykieta.` : top.cell && top.value ? { warn: 'To dużo: ', mid: 'Średnio: ', yes: 'To mało: ' }[top.k] + `${top.value} w ${per}.` : top.k === 'yes' ? 'Nie ma tu nic, co przeszkadza.' : '');
     const nm = p.nutriments || {}, f = v => v == null ? 'brak' : String(Math.round(v * 10) / 10).replace('.', ',') + ' g', trs = uniq((p.traces || []).map(x => low(ALLERGENS[x] || String(x).replace(/^[a-z]{2}:/, '').replace(/-/g, ' '))));
     const wp = top.k === 'warn' || top.k === 'mid' || top.k === 'yes', cell = (k, v, on) => `<div${on ? ` class="on-${top.k}"` : ''}><span>${k}</span><b>${esc(v)}</b></div>`;
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
-      : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? (ingredientsReadable(p.ingredients) ? 'w bazie' : 'niepełny') : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
+      : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? ({ pl: 'w bazie', cut: 'urwany', foreign: 'nie po polsku' }[ingredientsState(p.ingredients)]) : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
     put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([p.name || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
       <div class="nt nt-${sel.k}${ok(sel)} nt-head"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
       ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
@@ -431,9 +439,9 @@
   /* Pełny skład i wartości. */
   function full(cur) {
     const p = cur.prod, nm = p.nutriments || {}, an = cur.an, per = p.drink ? '100 ml' : '100 g', f = v => String(Math.round(v * 100) / 100).replace('.', ',');
-    const [main, tr] = sides(p), ppl = cur.nPpl, noS = !!A.profile.noScores;
+    const [main, tr] = sides(p), ppl = cur.nPpl, noS = !!A.profile.noScores, alien = ingredientsState(p.ingredients) === 'foreign';
     const rows = cut(main).filter(t => !isSep(t) && t.trim()).map(t => {
-      const m = ppl.flatMap(x => x.rs.filter(r => ['no', 'soft', 'warn'].includes(r.k) && r.words && hit(t, r.words)).map(r => ({ k: r.k, t: (cur.nSolo ? '' : x.name + ': ') + (r.k === 'no' ? 'alergia' : r.k === 'soft' ? 'nie je' : r.g ? 'dużo ' + r.g : 'uwaga') }))).sort((a, b) => RANK[a.k] - RANK[b.k])[0];
+      const m = ppl.flatMap(x => x.rs.filter(r => ['no', 'soft', 'warn'].includes(r.k) && r.words && (hit(t, r.words) || (alien && hitF(t, r.words)))).map(r => ({ k: r.k, t: (cur.nSolo ? '' : x.name + ': ') + (r.k === 'no' ? 'alergia' : r.k === 'soft' ? 'nie je' : r.g ? 'dużo ' + r.g : 'uwaga') }))).sort((a, b) => RANK[a.k] - RANK[b.k])[0];
       return `<li${m ? ` class="m-${m.k}"` : ''}><b>${esc(t.trim())}</b>${m ? `<span>${esc(m.t)}</span>` : ''}</li>`;
     }).join('');
     const nr = (l, v, u, key) => { if (v == null) return ''; const lv = key && !noS ? nutrientLevel(key, v, p.drink) : null; return `<tr><th scope="row">${l}</th><td>${f(v)} ${u}</td><td>${lv ? { low: 'mało', mid: 'średnio', high: 'dużo' }[lv] : ''}</td></tr>`; };
@@ -475,10 +483,10 @@
     const code = cur.prod.code, err = A.ERR_TEXT[cur.reason], names = A.activeRows().map(r => r.id === 'me' ? 'Ciebie' : A.nameGen(r.name) || r.name);
     if (cur.nOld) return false;
     if (err) {
-      put('e|' + code + cur.reason, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div></div><h1 class="n-big">${esc(err[0])}</h1><p class="n-lead">${esc(err[1])}</p><div class="n-foot"><button class="n-btn" type="button" data-act="retry" data-code="${esc(code)}">Spróbuj ponownie</button>${btn('type', 'Wpisz skład ręcznie', true)}</div>`);
+      put('e|' + code + cur.reason, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div>${SCAN}</div><h1 class="n-big">${esc(err[0])}</h1><p class="n-lead">${esc(err[1])}</p><div class="n-foot"><button class="n-btn" type="button" data-act="retry" data-code="${esc(code)}">Spróbuj ponownie</button>${btn('type', 'Wpisz skład ręcznie', true)}</div>`);
       return true;
     }
-    put('x|' + code, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div></div><h1 class="n-big">Nie znamy tego produktu</h1>
+    put('x|' + code, `<div class="n-top">${rbtn('leave', 'Wróć', BACK)}<div><p>kod ${esc(code)}</p></div>${SCAN}</div><h1 class="n-big">Nie znamy tego produktu</h1>
       ${validBarcode(code) ? '' : '<p class="n-lead">Cyfry kodu się nie zgadzają, pewnie jedna jest błędna. Zeskanuj jeszcze raz.</p>'}
       <div class="nt nt-ghost"><span class="nt-t"><b>Skład jest na opakowaniu</b><span>Pokaż go nam, a odpowiemy dla ${esc(and(names))}. Zdjęcie zostaje w telefonie.</span></span>${sym('unk')}</div>
       <div class="n-menu"><button type="button" data-n="old"><span><b>Dodaj go do bazy</b><small>dla innych, tylko jeśli chcesz</small></span>${ic(GO)}</button></div>

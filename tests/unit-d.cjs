@@ -228,6 +228,18 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
 { const q = v => P({ quantity: v }).quantity;
   ok(q('400 g e') === '400 g' && q('400 g ℮') === '400 g' && q('℮ 750 ml') === '750 ml' && q('1 l e') === '1 l', 'gramatura bez ℮/„e” (' + [q('400 g e'), q('400 g ℮'), q('℮ 750 ml'), q('1 l e')].join(' | ') + ')');
   ok(q('2 x 125 g') === '2 x 125 g' && q('500 g') === '500 g' && q('') === '' && q(undefined) === '', 'zwykła gramatura bez zmian'); }
+// 3.0.39: alergen nazwany w obcym języku liczy się jako obecny; brak nazwy nic nie znaczy.
+{ const st = (k, s, g) => { const p = P({ ingredients_text_pl: '', ingredients_text: s }), r = D.matchProfile(p, D.analyze(p), { [g || 'allergens']: [k] }); return r.fails.length ? 'fail' : r.traces.length ? 'trace' : r.unknowns.length ? 'unk' : 'ok'; };
+  const NUT = 'sugar, palm oil, HAZELNUTS (13%), skimmed MILK powder (8.7%), low-fat cocoa (7.4%), emulsifiers: lecithins (SOYA), vanillin.';
+  const T = [['milk', NUT, 'fail'], ['nuts', NUT, 'fail'], ['soy', NUT, 'fail'], ['gluten', NUT, 'unk'], ['peanuts', NUT, 'unk'], ['eggs', NUT, 'unk'],
+    ['milk', 'Zucker, Magermilchpulver, Kakaobutter', 'fail'], ['milk', 'Zucker, Kakaobutter, Kokosmilch', 'unk'], ['gluten', 'Weizenmehl, Wasser', 'fail'], ['gluten', 'Buchweizenmehl, Wasser', 'unk'], ['gluten', 'corn, buckwheat, maltodextrin', 'unk'], ['gluten', 'glutenfreie Haferflocken? nein: Reis glutenfrei', 'fail'], ['gluten', 'rice, gluten free starch', 'unk'],
+    ['nuts', 'cukr, palmový olej, lískové ořechy 13%, mléko', 'fail'], ['milk', 'cukr, sušené mléko, kakaový prášek', 'fail'], ['milk', 'cukr, kakaové máslo, sójový lecitin', 'unk'], ['nuts', 'sůl, muškátový ořech', 'unk'],
+    ['nuts', 'цукор, фундук, какао', 'fail'], ['milk', 'сахар, сухое молоко', 'fail'], ['fish', 'гриби, рибофлавін, сіль', 'unk'], ['milk', 'farine de blé, beurre, sel', 'fail'], ['gluten', 'farine de blé, beurre, sel', 'fail'], ['eggs', "farine, œufs, sucre", 'fail'], ['milk', 'beurre de cacao, sucre', 'unk'],
+    ['milk', 'farina, burro, uova', 'fail'], ['eggs', 'farina, burro, uova', 'fail'], ['nuts', 'peanuts, salt', 'unk'], ['peanuts', 'peanuts, salt', 'fail'], ['nuts', 'rice, coconut, nutmeg', 'unk'], ['soy', 'soy milk, water', 'fail'], ['milk', 'soy milk, water', 'unk'], ['nuts', 'almond butter, salt', 'fail'],
+    ['nuts', 'sugar, cocoa mass. May contain nuts.', 'trace'], ['nuts', 'Zucker, Kakaomasse. Kann Spuren von Haselnüssen enthalten.', 'trace'], ['milk', 'sucre, cacao. Peut contenir des traces de lait.', 'trace'], ['milk', 'sugar, cocoa, without milk', 'unk']];
+  T.forEach(([k, s, w]) => ok(st(k, s) === w, `obcy skład, ${k}: „${s.slice(0, 50)}” → ${w}, jest ${st(k, s)}`));
+  ok(st('nomilk', NUT, 'diet') === 'fail' && st('vegan', NUT, 'diet') === 'fail' && st('glutenfree', 'Weizenmehl, Wasser', 'diet') === 'fail', 'diety: obcy skład, znaleziony składnik'); }
+
 // 3.0.37: nazwy alergenów w składzie, gdy baza nie zaznaczyła alergenu.
 { const st = (g, k, s) => { const r = D.matchProfile(P({ ingredients_text_pl: 'mąka ryżowa, ' + s }), D.analyze(P({})), { [g]: [k] }); return r.fails.length ? 'fail' : r.traces.length ? 'trace' : 'none'; };
   const YES = { milk: ['masło', 'masła 5%', 'masłem', 'masło klarowane', 'maślanka w proszku', 'kefir', 'twarożek', 'serek', 'proszek z sera', 'mozzarella', 'masło, kakao', 'masło, kokosowe wiórki', 'masło, orzechy', 'masło kakaowe, masło'],
@@ -245,9 +257,9 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
   const no = o => { const r = Q(o); return r.pct === null && r.level === 'unknown' && r.status === 'unknown'; };
   ok(no({ ingredients_text_pl: '' }), 'alergia: brak składu → nie wiemy');
   ok(no({ ingredients_text_pl: '', allergens_tags: ['en:milk'] }), 'alergia: brak składu, zaznaczony inny alergen → nie wiemy');
-  ok(no({ ingredients_text_pl: '', ingredients_text: 'Zucker, Palmöl, Haselnüsse 13%, Kakao' }), 'alergia: skład po niemiecku → nie wiemy');
-  ok(no({ ingredients_text_pl: '', ingredients_text: 'cukr, palmový olej, lískové ořechy 13%, mléko' }), 'alergia: skład po czesku → nie wiemy');
-  ok(no({ ingredients_text_pl: '', ingredients_text: 'цукор, фундук, горіхи' }), 'alergia: skład cyrylicą → nie wiemy');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'Zucker, Palmöl, Kakao' }), 'alergia: skład po niemiecku bez orzechów → nie wiemy, nie „pasuje”');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'cukr, palmový olej, mléko' }), 'alergia: skład po czesku bez orzechów → nie wiemy');
+  ok(no({ ingredients_text_pl: '', ingredients_text: 'цукор, олія, какао' }), 'alergia: skład cyrylicą bez orzechów → nie wiemy');
   ok(no({ ingredients_text_pl: 'mąka pszenna, woda,' }) && no({ ingredients_text_pl: 'mąka pszenna, woda, emulgator (' }) && no({ ingredients_text_pl: 'mąka pszenna, woda...' }), 'alergia: urwany skład → nie wiemy');
   ok(Q({ ingredients_text_pl: '', ingredients_text: 'Zucker, Palmöl', allergens_tags: ['en:nuts'] }).status === 'fail', 'alergia: zaznaczony alergen liczy się także bez polskiego składu');
   ok(Q({ ingredients_text_pl: 'cukier, orzechy laskowe,' }).status === 'fail', 'alergia: znaleziony w urwanym składzie → nie pasuje');
@@ -256,7 +268,7 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
   ok(!full.rows.some(r => r.kind === 'good' && r.exclude) && full.rows.some(r => /o śladach nie wiemy/.test(r.text)), 'alergia: bez „pasuje” w wyjaśnieniu, z informacją o śladach');
   ok(!/o śladach nie wiemy/.test(JSON.stringify(Q({ ingredients_text_pl: 'mąka pszenna, woda. Może zawierać sezam.' }).rows)), 'alergia: baza zna ślady → bez „nie wiemy o śladach”');
   ok(Q({ ingredients_text_pl: 'mąka pszenna, woda', traces_tags: ['en:nuts'] }).pct <= 35, 'alergia: ślady jak dotąd, najwyżej 35%');
-  ok(Q({ ingredients_text_pl: '', ingredients_text: 'Zucker, Weizen' }, { diet: ['glutenfree'] }).pct === null && Q({ ingredients_text_pl: 'ryż, woda, sól' }, { diet: ['glutenfree'] }).ask, 'dieta bezglutenowa: te same zasady co alergia');
+  ok(Q({ ingredients_text_pl: '', ingredients_text: 'Zucker, Reis' }, { diet: ['glutenfree'] }).pct === null && Q({ ingredients_text_pl: 'ryż, woda, sól' }, { diet: ['glutenfree'] }).ask, 'dieta bezglutenowa: te same zasady co alergia');
   ok(Q({ ingredients_text_pl: 'mąka pszenna, woda, sól' }, { diet: ['vegetarian'] }).ask === false && Q({ ingredients_text_pl: 'mąka, woda' }, { watch: ['sugar'] }).ask === false, 'bez alergii: bez zmian');
   ok(Q({ ingredients_text_pl: 'mąka pszenna, woda, sól', nutriments: { sugars_100g: 60 } }, { allergens: ['nuts'], watch: ['sugar'] }).level === 'poor', 'alergia i dużo cukru: słabe dopasowanie, nie „sprawdź etykietę”');
   ok(Q({ ingredients_text_pl: 'mąka, woda' }, { allergens: ['nuts', 'milk'] }).label === 'Nie widać orzechów i mleka, sprawdź etykietę', 'dwie alergie w jednym zdaniu');

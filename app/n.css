@@ -167,3 +167,5 @@ body.n-large .n-foot{position:static}body.n-large .n-row{flex-direction:column}b
 .n-scorecard{scroll-margin-top:12px}body.n-large .n table.n-how tr{display:flex;flex-wrap:wrap;gap:0 1rem;border-top:1px solid var(--n-sec)}body.n-large .n table.n-how :is(th,td){border:0;padding:.3rem 0;width:auto;overflow-wrap:anywhere}body.n-large .n table.n-how th{flex:1 0 100%}
 /* Kafle bez ramek: stan mówią kolor, znak i słowa. Ramki wracają tylko przy zwiększonym kontraście w telefonie. */
 @media (prefers-contrast:more),(forced-colors:active){.nt,.n-pill,.n-menu button{border:2px solid var(--n-ink)}}
+.n-scan{min-height:3.25rem;padding:0 1.25rem 0 1rem;border:0;border-radius:1.625rem;background:var(--n-sec);color:var(--n-ink);display:inline-flex;align-items:center;gap:.5rem;font-size:1.125rem;font-weight:600;flex:none}.n-scan svg{width:1.5rem;height:1.5rem;flex:none}.n-top .n-scan{margin-left:auto}
+body.n-large .n-scan{width:3.25rem;padding:0;justify-content:center;font-size:0;border-radius:50%}

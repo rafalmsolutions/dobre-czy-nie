@@ -562,6 +562,32 @@ const HOME_TILES = [
 ];
 
 /* Wersja D: „Nie jem” to tylko twarde wykluczenia. Reszta dawnych „unikam” i diet jest na liście „Pilnuję”. */
+/* 3.0.39: nazwy alergenów w składach, które nie są po polsku (angielski, niemiecki, francuski, włoski, hiszpański, czeski, słowacki, ukraiński, rosyjski).
+   Tylko do stwierdzenia, że alergen JEST. Brak trafienia w obcym składzie nic nie znaczy: dalej „nie wiemy”.
+   Słowo = początek wyrazu; spacja na końcu = cały wyraz; „*” na początku = także w środku wyrazu (niemieckie złożenia). */
+const FOREIGN_ALLERGENS = {
+  gluten: ['wheat', 'barley', 'rye ', 'oat ', 'oats ', 'oatmeal', 'spelt', 'gluten', 'malt ', 'malted', 'semolina', 'couscous', 'bulgur', '*weizen', '*roggen', 'gerste', 'hafer', 'dinkel', 'malz', 'griess', 'grieß', 'ble ', 'froment', 'orge ', 'seigle', 'avoine', 'epeautre', 'frumento', 'grano ', 'orzo ', 'segale', 'avena', 'farro ', 'trigo', 'cebada', 'centeno', 'espelta', 'psenic', 'jecmen', 'jacmen', 'zito ', 'zitna', 'zitny', 'zitne', 'razna ', 'ovesn', 'ovsen', 'spald', 'slad ', 'sladovy', 'пшени', 'ячм', 'житн', 'ржан', 'овес', 'овся', 'вівс', 'глютен'],
+  milk: ['milk', 'butter', 'cheese', 'cream ', 'creams ', 'whey', 'casein', 'lactose', 'yog', '*milch', 'kase', 'sahne', '*rahm ', '*molke', 'laktose', 'quark', 'joghurt', 'lait', 'beurre', 'fromage', 'creme ', 'lactoserum', 'latte ', 'burro', 'formaggi', 'panna ', 'lattosio', 'leche', 'mantequilla', 'queso', 'nata ', 'lactosa', 'mlek', 'mlecn', 'mliek', 'mliec', 'maslo ', 'syr ', 'syry ', 'syrova', 'srvatk', 'smetan', 'tvaroh', 'молок', 'молоч', 'сыр ', 'сир ', 'сливк', 'вершк', 'сироватк', 'сыворот', 'лактоз', 'казеїн', 'казеин'],
+  eggs: ['egg ', 'eggs ', 'ei ', 'eier', 'eigelb', 'eiweiss', 'eiweiß', 'eiklar', '*vollei', 'oeuf', 'œuf', 'uovo ', 'uova ', 'huevo', 'yema ', 'vejce ', 'vajce ', 'vajcia ', 'vajec', 'vajecn', 'albumin', 'lysozym', 'яйц', 'яєч', 'яич'],
+  nuts: ['nut ', 'nuts ', 'hazelnut', 'walnut', 'pecan', 'cashew', 'pistach', 'pistaz', 'pistac', 'almond', 'macadamia', '*haselnuss', '*haselnuß', '*walnuss', '*walnuß', 'mandel', 'nusse ', 'schalenfruchte', 'noisette', 'noix', 'amande', 'nocciol', 'noci ', 'mandorl', 'anacard', 'avellana', 'nuez ', 'nueces', 'almendr', 'liskov', 'lieskov', 'orech', 'orisk', 'oriesk', 'mandl', 'kesu', 'marzipan', 'фундук', 'горіх', 'орех', 'миндал', 'мигдал', 'кеш', 'фісташк', 'фисташк'],
+  peanuts: ['peanut', 'groundnut', 'erdnuss', 'erdnusse', 'erdnuß', 'cacahu', 'arachid', 'arasid', 'arahid', 'burske ', 'podzemnic', 'арахіс', 'арахис'],
+  soy: ['soy', 'soja', 'soia', 'sojov', 'tofu', 'соя ', 'сої', 'сои ', 'соєв', 'соев'],
+  sesame: ['sesam', 'sezam', 'tahini', 'кунжут'],
+  celery: ['celery', 'celeriac', 'sellerie', 'celeri', 'sedano', 'apio ', 'celer', 'zeler', 'селер', 'сельдер'],
+  mustard: ['mustard', 'senf', 'moutarde', 'senape', 'mostaza', 'horcic', 'гірчи', 'горчи'],
+  sulphites: ['sulphite', 'sulfite', 'sulfit', '*bisulphite', '*bisulfit', 'sulphur dioxide', 'sulfur dioxide', 'schwefeldioxid', 'anhydride sulfureux', 'solfit', 'siricit', 'сульфіт', 'сульфит'],
+  fish: ['fish', '*fisch ', 'poisson', 'pesce ', 'pescado', 'ryba ', 'ryby ', 'rybi', 'salmon', 'lachs', 'saumon', 'tuna', 'thunfisch', 'thon ', 'tonno', 'atun ', 'cod ', 'kabeljau', 'cabillaud', 'merluzzo', 'bacalao', 'herring', 'hering', 'hareng', 'anchov', 'sardell', 'anchois', 'acciug', 'anchoa', 'mackerel', 'makrele', 'maquereau', 'sardin', 'losos', 'tunak', 'tresk', 'риба ', 'риби ', 'рибн', 'рыба ', 'рыбы ', 'рыбн', 'лосос', 'тунец'],
+  crustaceans: ['crustacean', 'shrimp', 'prawn', 'crab ', 'lobster', 'crayfish', 'krill', 'garnele', 'krabbe', 'krebstier', 'hummer', 'krustentier', 'crustace', 'crevette', 'crabe', 'homard', 'crostace', 'gamber', 'granchio', 'gamba', 'cangrejo', 'langosta', 'krevet', 'korys', 'креветк', 'краб'],
+  molluscs: ['mollus', 'mussel', 'clam ', 'clams ', 'oyster', 'squid', 'octopus', 'scallop', 'muschel', 'weichtier', 'tintenfisch', 'auster', 'moule', 'huitre', 'calamar', 'encornet', 'poulpe', 'escargot', 'cozze', 'vongole', 'mejillon', 'almeja', 'mekkys', 'кальмар', 'мідії', 'мидии'],
+  lupin: ['lupin', 'altramu', 'vlci bob', 'люпин']
+};
+/* Nazwy podobne do alergenów, a nimi nie są: masło kakaowe, mleko kokosowe, gryka, gałka muszkatołowa, kokos. */
+const FOREIGN_NOT = {
+  milk: / (cocoa butter|cacao butter|kakaobutter|beurre de (cacao|karite)|burro di (cacao|karite)|manteca de (cacao|karite)|mantequilla de (cacao|cacahuete|almendra)|kakao[a-z]* maslo|maslo kakao[a-z]*|shea ?butter|sheabutter|karitebutter|bambucke maslo|beurre de cacahuete[a-z]*|burro di arachidi|(peanut|almond|hazelnut|cashew|nut) butter|erdnussbutter|butter ?nut[a-z]*|(coconut|oat|soya?|almond|rice) (milk|cream)|(kokos|kokosnuss|hafer|soja|mandel|reis)milch|lait de (coco|soja|riz|amande)|latte di (cocco|soia|riso|mandorla)|leche de (coco|soja|arroz|almendra)|(kokosov|sojov|mandlov|ovesn)[a-z]* mlek[a-z]*|cream of tartar|кокосов[а-яіїє]* молок[а-яіїє]*)/g,
+  gluten: / (buck ?wheat|buchweizen[a-z]*|ble noir|grano saraceno|trigo sarraceno)/g,
+  nuts: / (nutmeg|muskatnuss|noix de (muscade|coco)|noce moscata|nuez moscada|muskatov[a-z]* or[a-z]*|kokosnuss|kokosov[a-z]* orech[a-z]*|burske or[a-z]*|(мускатн|кокосов)[а-яіїє]* (орех|горіх)[а-яіїє]*)/g,
+  eggs: / egg ?plant/g
+};
 PROFILE_OPTIONS.diet = PROFILE_OPTIONS.diet.filter(o => ['vegan', 'vegetarian', 'pescetarian', 'glutenfree', 'nomilk', 'lactose'].includes(o.key));
 PROFILE_OPTIONS.avoid = PROFILE_OPTIONS.avoid.filter(o => ['pork', 'alcohol'].includes(o.key) || o.grp === 'sweet');
 

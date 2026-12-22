@@ -10,7 +10,7 @@ const base = { brands: 'Testowa', quantity: '350 g', nutriscore_grade: 'a', nova
 const K = {}; ['milk','de','full','trace','nuts','krem','slon','unk','cos','less','pasta'].forEach((k, i) => K[k] = ean('5900000008' + String(10 + i)));
 const V = { ingredients_analysis_tags: ['en:vegetarian'] };
 const DB = {
-  [K.milk]: { ...base, product_name_pl: 'Bułka bez składu', allergens_tags: ['en:milk'] }, [K.de]: { ...base, product_name_pl: 'Bułka z Niemiec', ingredients_text: 'Weizenmehl, Wasser, Haselnüsse' },
+  [K.milk]: { ...base, product_name_pl: 'Bułka bez składu', allergens_tags: ['en:milk'] }, [K.de]: { ...base, product_name_pl: 'Bułka z Niemiec', ingredients_text: 'Weizenmehl, Wasser, Salz' },
   [K.full]: { ...base, ...V, product_name_pl: 'Jogurt naturalny', ingredients_text_pl: 'mleko pasteryzowane, żywe kultury bakterii.', categories_hierarchy: ['en:yogurts'], allergens_tags: ['en:milk'] },
   [K.trace]: { ...base, ...V, product_name_pl: 'Płatki z owocami', nutriments: { ...NU, sugars_100g: 24, 'saturated-fat_100g': 1.3 }, ingredients_text_pl: 'płatki owsiane 46%, płatki pszenne, cukier 21%, olej słonecznikowy, truskawki suszone 3%, miód, sól. Może zawierać orzechy.', categories_hierarchy: ['en:breakfast-cereals'] },
   [K.nuts]: { ...base, product_name_pl: 'Bułka orzechowa', ingredients_text_pl: 'mąka pszenna, orzechy laskowe 10%', allergens_tags: ['en:nuts'] },
@@ -84,6 +84,14 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   p = await mk(b, { fam: FAM, off }); await p.go(K.cos); ok(await h1(p) === 'Sprawdź etykietę' && !/Pasuje/.test(await p.innerText('.n')), 'kosmetyk i alergia: nie udajemy, że sprawdziliśmy'); await p.context().close();
   p = await mk(b, { me: { custom: ['kakao'] } }); await p.go(K.krem, 1500); ok(await h1(p) === 'Nie dla Ciebie', 'własny składnik jest'); await p.go(K.full); ok(await h1(p) === 'Sprawdź etykietę', 'własny składnik: nie widać, sprawdź etykietę');
   ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); }
+
+// 3a. Skład po angielsku: mleko zaznaczone, gluten bez udawania pewności, „Skanuj” u góry, komunikat po wejściu z linku.
+{ DB[K.nuts] = { ...DB[K.krem], product_name_pl: 'Krem z importu', ingredients_text_pl: '', ingredients_text: 'sugar, palm oil, HAZELNUTS (13%), skimmed MILK powder (8.7%), low-fat cocoa, vanillin.', allergens_tags: ['en:milk', 'en:nuts'] };
+  const p = await mk(b, { me: { allergens: ['milk', 'gluten'] } }); await p.go(K.nuts, 1700); ok(await h1(p) === 'Nie dla Ciebie' && /nie jest po polsku/.test(await p.innerText('.n-head')), 'obcy skład: ' + await h1(p));
+  await p.click('.nt-no'); await p.waitForTimeout(200); ok(await p.innerText('mark.m-no') === 'skimmed MILK powder' && /Zaznaczone słowo oznacza: mleko/.test(await p.innerText('.n-txt')), 'mleko zaznaczone w angielskim składzie: ' + one(await p.innerText('.n-txt')));
+  await p.click('[data-n=who]'); await p.waitForTimeout(200); ok(await p.locator('mark').count() === 0 && /Nie znaleźliśmy w nim glutenu, ale nie mamy pewności/.test(await p.innerText('.n-txt')), 'gluten: ' + one(await p.innerText('.n-txt')));
+  await p.click('[data-n=back]'); await p.waitForTimeout(300); ok(/Skanuj/.test(await p.innerText('.n-bar')), 'Skanuj na odpowiedzi'); await p.click('.n-bar [data-n=scan]'); await p.waitForTimeout(500); ok(await p.locator('#scanner').isVisible(), 'Skanuj otwiera skaner'); ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close();
+  const q = await mk(b, { look: '' }); await q.goto(q.U + '?wyglad=nowy'); await q.waitForTimeout(2600); ok(/Nowy wygląd włączony/.test(await q.innerText('#toast')) && !/wyglad/.test(q.url()), 'komunikat po wejściu z linku'); await q.context().close(); }
 
 // 4a. Rodzina bez wykluczeń: co jest w produkcie zamiast „Pasuje wszystkim”, lepszy produkt z konkretem, ocena zawsze widoczna.
 { const F0 = [{ id: 'k', name: 'Kuba', p: {} }, { id: 'o', name: 'Ola', p: {} }]; let p = await mk(b, { fam: F0 }); await p.go(K.krem, 1900);

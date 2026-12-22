@@ -412,7 +412,7 @@ function customFoundWord(ing, spec) {
    Przecinek przerywa nazwę: „masło, kokosowe wiórki” to nadal masło. */
 const NEG_RE = /\b(bez|nie zawiera)( dodatku| dodanego| dodanej| dodatkow| zawartosci)? [a-z]+/g;
 const BUTTER_RE = /(^|[^a-z])masl(o|a|em|u)(?![a-z])(?!\s+(z\s+)?(kakaow|shea|karite|roslinn|orzech|orzesz|arachid|migdal|sezam|kokosow|slonecznik|pistacj|nerkow|mango))/;
-const hasButter = text => BUTTER_RE.test(fold(text).replace(NEG_RE, ' '));
+const hasButter = text => BUTTER_RE.test(fold(text).replace(NEG_RE, ' ').replace(/kakao[wv][a-z]*\s+masl[a-z]*/g, ' '));
 /* Mleka i masła roślinne usunięte z tekstu składu (dla diet „bez mleka” i „bez laktozy”). */
 const dropPlantMilk = text => fold(text).replace(/(^|[^a-z])mle(ko|ka|kiem|czko|czka)\s+(kokos|owsian|sojow|migdal|ryzow|roslin|orzech|z owsa|z soi|z migdal)[a-z]*/g, '$1 ');
 function cleanForMatch(text) {
@@ -457,16 +457,31 @@ function animalCategory(prod, vegan, only) {
 /* 3.0.35: czy z tego tekstu da się wnioskować, że czegoś NIE MA. Słowa alergenów mamy tylko po polsku, więc skład w obcym języku
    albo urwany („mąka,”) nic nie mówi o alergenach. Znaleziony składnik liczy się zawsze, nawet w takim tekście. */
 const PL_ING_WORDS = ['cukier', 'maka ', 'maki ', 'pszen', 'woda ', 'wody ', 'skrobi', 'smietan', 'mleko ', 'mleka ', 'mleczn', 'serwatk', 'jaja ', 'jajk', 'drozdz', 'zakwas', 'tluszcz', 'rzepakow', 'slonecznik', 'przypraw', 'czosnek', 'ziemniak', 'orzech', 'orzeszk', 'migdal', 'zytni', 'jeczmien', 'owsian', 'kwasowosci', 'barwnik', 'zageszcz', 'przeciwutleniacz', 'substancj', 'wzmacniacz', 'pomidor', 'jablk', 'truskawk', 'wieprzow', 'wolow', 'kurczak', 'mieso ', 'miod ', 'ocet ', 'zawier', 'sklad', 'czekolad', 'bialk', 'kawa ', 'herbat', 'oliw', 'makaron', 'zywe kultury', 'syrop '];
-function ingredientsReadable(text) {
+/* 'pl' – pełny polski skład, 'cut' – urwany, 'foreign' – w innym języku. */
+function ingredientsState(text) {
   const t = String(text || '').trim();
-  if (t.replace(/[^A-Za-zÀ-ž]/g, '').length < 3) return false;
-  if (/[,;:(&–-]$/.test(t) || /(\.\.\.|…)$/.test(t)) return false;
-  const open = t.lastIndexOf('('); if (open > t.lastIndexOf(')') && t.length - open < 40) return false; // urwane w środku nawiasu
-  if (/[łńśźż]/i.test(t) || /(^|[^a-zà-ž])s[óÓ]l([^a-zà-ž]|$)/i.test(t)) return true;
-  if (/[čřěůšđ]/i.test(t)) return false; // czeski, słowacki, słoweński: „mleko”, „cukier” brzmią podobnie
+  if (t.replace(/[^\p{L}]/gu, '').length < 3) return 'cut';
+  if (/[,;:(&–-]$/.test(t) || /(\.\.\.|…)$/.test(t)) return 'cut';
+  const open = t.lastIndexOf('('); if (open > t.lastIndexOf(')') && t.length - open < 40) return 'cut'; // urwane w środku nawiasu
+  if (/[łńśźż]/i.test(t) || /(^|[^a-zà-ž])s[óÓ]l([^a-zà-ž]|$)/i.test(t)) return 'pl';
+  if (/[čřěůšđýáíúžťďňľô]/i.test(t)) return 'foreign'; // czeski, słowacki, słoweński: „mleko”, „cukier” brzmią podobnie
   const w = ' ' + fold(t).replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
-  return PL_ING_WORDS.some(x => w.includes(' ' + x));
+  return PL_ING_WORDS.some(x => w.includes(' ' + x)) ? 'pl' : 'foreign';
 }
+const ingredientsReadable = text => ingredientsState(text) === 'pl';
+/* 3.0.39: alergen nazwany w obcym języku („MILK”, „Haselnüsse”). Prawda = jest; fałsz = nic nie wiadomo. */
+const FOREIGN_TRACE = /may (also )?contain|traces? of|kann[^.]{0,30}(spuren|enthalten)|spuren von|peut contenir|traces? (eventuelle|possible|de )|puo contenere|tracce|puede contener|trazas|m[uo]ze obsahova|stopy |може містити|может содержать|следы /;
+const FOREIGN_NEG = / (free from|without|ohne|sans|senza|sin|bez|без|contains no|does not contain|enthalt kein[a-z]*) \p{L}+| \p{L}+ (free|frei) | \p{L}+frei /gu;
+const foreignClean = text => (' ' + fold(text).replace(/[^\p{L}0-9]+/gu, ' ').trim() + ' ').replace(FOREIGN_NEG, ' ');
+const FW = new Map();
+function foreignHas(text, key) {
+  const list = FOREIGN_ALLERGENS[key]; if (!list || !text) return false;
+  if (!FW.has(key)) FW.set(key, list.map(w => fold(w)).map(w => w[0] === '*' ? w.slice(1) : ' ' + w));
+  const t = foreignClean(text), not = FOREIGN_NOT[key], c = not ? t.replace(not, ' ') : t;
+  return FW.get(key).some(w => c.includes(w));
+}
+/* Miejsce, od którego zaczyna się „może zawierać”, także w obcym języku. */
+const traceAt = text => { const f = fold(text), pl = f.search(/moze zawierac/); return pl >= 0 || ingredientsState(text) !== 'foreign' ? pl : f.search(FOREIGN_TRACE); };
 /* „orzechów i mleka”; od czterech alergenów krócej. */
 function askNames(list) { return list.length > 3 ? 'alergenów z Twojej listy' : list.length > 1 ? list.slice(0, -1).join(', ') + ' i ' + list[list.length - 1] : list[0] || ''; }
 
@@ -482,14 +497,14 @@ function matchProfile(prod, an, profile) {
   if (!wanted) return res;
   res.checked = wanted;
   const ing = String(prod.ingredients || '');
-  const foldedAll = fold(ing);
-  const tracePos = foldedAll.search(/moze zawierac|moze zawierac sladowe|produkt moze zawierac/);
+  const tracePos = traceAt(ing);
   const mainRaw = tracePos >= 0 ? ing.slice(0, tracePos) : ing, traceRaw = tracePos >= 0 ? ing.slice(tracePos) : '';
-  const mainText = cleanForMatch(mainRaw);
+  const ingKnown0 = ingredientsReadable(ing), mainText = cleanForMatch(ing && !ingKnown0 ? foreignClean(mainRaw) : mainRaw); // „gluten free” to nie gluten
   const traceText = tracePos >= 0 ? cleanForMatch(ing.slice(tracePos)) : ' ';
   const hasIng = ing.trim().length > 0;
   // Kopia danych nie ma tekstu składu, tylko znacznik „jest pełny skład po polsku” (ing_ok, scripts/build_data.py).
-  const ingKnown = hasIng ? ingredientsReadable(ing) : !!prod.ingOk;
+  const ingKnown = hasIng ? ingKnown0 : !!prod.ingOk;
+  const alien = hasIng && !ingKnown, foreign = (raw, k) => alien && foreignHas(raw, k);
   const tags = new Set(prod.allergens || []), traceTags = new Set(prod.traces || []);
   const analysis = new Set(prod.analysis || []), labels = new Set(prod.labels || []);
   const codes = new Set((an.additives || []).map(a => a.code));
@@ -509,18 +524,18 @@ function matchProfile(prod, an, profile) {
     res.askGen = askNames(asked);
     p.allergens.forEach(k => {
       const o = PROFILE_OPTIONS.allergens.find(x => x.key === k);
-      const inTags = o.tags.some(t => tags.has(t)), inText = hasWord(mainText, o.words) || !!(o.butter && hasButter(mainRaw)), inCodes = (o.codes || []).some(c => codes.has(c));
+      const inTags = o.tags.some(t => tags.has(t)), inText = hasWord(mainText, o.words) || !!(o.butter && hasButter(mainRaw)) || foreign(mainRaw, k), inCodes = (o.codes || []).some(c => codes.has(c));
       if (inTags || inText || inCodes) fail(o.label, 'zawiera');
-      else if (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words) || (o.butter && hasButter(traceRaw))) res.traces.push(o.label);
+      else if (o.tags.some(t => traceTags.has(t)) || hasWord(traceText, o.words) || (o.butter && hasButter(traceRaw)) || foreign(traceRaw, k)) res.traces.push(o.label);
       else if (!allergenDataKnown) { unknown(o.label); res.unkAllergy = true; }
     });
-    const animal = hasWord(mainText, MEAT_WORDS), fishy = hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'fish').words);
-    const milky = tags.has('en:milk') || hasButter(mainRaw) || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
-    const eggy = tags.has('en:eggs') || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'eggs').words);
+    const animal = hasWord(mainText, MEAT_WORDS), fishy = foreign(mainRaw, 'fish') || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'fish').words);
+    const milky = tags.has('en:milk') || foreign(mainRaw, 'milk') || hasButter(mainRaw) || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
+    const eggy = tags.has('en:eggs') || foreign(mainRaw, 'eggs') || hasWord(mainText, PROFILE_OPTIONS.allergens.find(x => x.key === 'eggs').words);
     // 3.0.21: diety „bez mleka” i „bez laktozy”: „mleko kokosowe/owsiane…” i „masło kakaowe” to nie mleko krowie.
     // 3.0.37: przecinek przerywa nazwę. Dawniej „mleko, orzechy” znikało jak „mleko orzechowe” i dieta „bez mleka” mówiła „pasuje”.
     const mainNoPlant = cleanForMatch(dropPlantMilk(mainRaw));
-    const milkyNoPlant = tags.has('en:milk') || hasButter(mainRaw) || hasWord(mainNoPlant, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
+    const milkyNoPlant = tags.has('en:milk') || foreign(mainRaw, 'milk') || hasButter(mainRaw) || hasWord(mainNoPlant, PROFILE_OPTIONS.allergens.find(x => x.key === 'milk').words);
     p.diet.forEach(k => {
       if (k === 'vegan') {
         if (analysis.has('en:non-vegan') || animal || fishy || milky || eggy || hasWord(mainText, ['miod'])) fail('Wegańska', 'zawiera składniki odzwierzęce');
@@ -564,8 +579,8 @@ function matchProfile(prod, an, profile) {
       if (k === 'glutenfree') {
         const g = PROFILE_OPTIONS.allergens.find(x => x.key === 'gluten');
         if (labels.has('en:gluten-free') || labels.has('en:no-gluten')) return;
-        if (g.tags.some(t => tags.has(t)) || hasWord(mainText, g.words)) return fail(L, 'zawiera gluten');
-        if (g.tags.some(t => traceTags.has(t)) || hasWord(traceText, g.words)) return res.traces.push('Gluten');
+        if (g.tags.some(t => tags.has(t)) || hasWord(mainText, g.words) || foreign(mainRaw, 'gluten')) return fail(L, 'zawiera gluten');
+        if (g.tags.some(t => traceTags.has(t)) || hasWord(traceText, g.words) || foreign(traceRaw, 'gluten')) return res.traces.push('Gluten');
         if (!allergenDataKnown) { res.unkAllergy = true; return unknown(L); }
         return;
       }

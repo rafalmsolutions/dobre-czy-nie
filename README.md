@@ -16,6 +16,14 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Składy w obcym języku (22.12.2026, wersja 3.0.39)
+
+- Reguły (oba wyglądy): gdy skład w bazie nie jest po polsku, szukamy w nim nazw alergenów w innych językach (angielski, niemiecki, francuski, włoski, hiszpański, czeski, słowacki, ukraiński, rosyjski). Znaleziona nazwa = alergen jest, a po „may contain”, „kann Spuren…” itd. = ślady. Brak nazwy nadal znaczy „nie wiemy”, nigdy „nie widać”.
+- „Gluten free”, „glutenfrei”, „cocoa butter”, „Kokosmilch”, „buckwheat” nie są alergenem. Czeski skład bez polskich słów nie udaje już polskiego.
+- Nowy wygląd: „Dlaczego?” zaznacza słowo też w obcym składzie (np. „skimmed MILK powder”) i pisze, że skład nie jest po polsku. Dawniej: „W tekście składu go nie widać”, co było nieprawdą.
+- Nowy wygląd: przycisk „Skanuj” u góry odpowiedzi i nieznanego produktu, komunikat po włączeniu linkiem.
+- Kod: `FOREIGN_ALLERGENS`, `FOREIGN_NOT` w `app/data.js`; `ingredientsState`, `foreignHas`, `traceAt` w `app/core.js`.
+
 ## Nowy wygląd: odpowiedź, gdy nikt nie ma wykluczeń (22.12.2026, wersja 3.0.38)
 
 Zmiana tylko w nowym wyglądzie (link `?wyglad=nowy`).

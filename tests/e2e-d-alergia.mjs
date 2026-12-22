@@ -10,7 +10,7 @@ const base = { brands: 'Testowa', nutriscore_grade: 'a', nova_group: 1, additive
 const K = { milk: ean('590000000701'), de: ean('590000000702'), full: ean('590000000703'), trace: ean('590000000704'), nuts: ean('590000000705') };
 const DB = {
   [K.milk]: { ...base, product_name_pl: 'Bułka bez składu', allergens_tags: ['en:milk'] },
-  [K.de]: { ...base, product_name_pl: 'Bułka z Niemiec', ingredients_text: 'Weizenmehl, Wasser, Haselnüsse' },
+  [K.de]: { ...base, product_name_pl: 'Bułka z Niemiec', ingredients_text: 'Weizenmehl, Wasser, Salz' },
   [K.full]: { ...base, product_name_pl: 'Bułka ze składem', ingredients_text_pl: 'mąka pszenna, woda, sól', ingredients_analysis_tags: ['en:vegetarian'] },
   [K.trace]: { ...base, product_name_pl: 'Bułka ze śladami', ingredients_text_pl: 'mąka pszenna, woda, aromat', traces_tags: ['en:nuts'] },
   [K.nuts]: { ...base, product_name_pl: 'Bułka orzechowa', ingredients_text_pl: 'mąka pszenna, orzechy laskowe 10%', allergens_tags: ['en:nuts'] }
