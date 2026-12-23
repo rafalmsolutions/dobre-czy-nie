@@ -16,6 +16,14 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowa strona lupka.app (23.12.2026, w przygotowaniu, gałąź `strona-nowy-wyglad`)
+
+- Strona główna w wyglądzie aplikacji. Motyw: kafel z imieniem. Na pierwszym ekranie żywa odpowiedź (trzy produkty, prawdziwe kody EAN-13), dalej etapy zakupów, przełącznik osoby, stałe produkty, najlepszy skład według kategorii, testerzy, pytania.
+- Zrzuty `img/ekrany/*.webp` to prawdziwe ekrany aplikacji 4.2.0 na zmyślonych markach. Ikonki `img/n/` te same co w aplikacji.
+- **Wyszukiwarki i asystenci AI:** nagłówek i pytania mówią językiem zapytań („Skaner składu dla całej rodziny”, „Jak sprawdzić, czy produkt zawiera gluten, mleko albo orzechy?”), odpowiedzi są w HTML bez skryptu, liczby z bazy mają datę. Bez sztuczek: Google wprost pisze, że llms.txt, dzielenie tekstu na kawałki i dodatkowe znaczniki nie pomagają. `llms.txt` zostaje jako zwięzłe, aktualne fakty.
+- Podstrony (`scripts/build_pages.cjs`), `testuj/`, polityka i usuwanie danych: te same kolory i czcionka.
+- Liczby w pytaniu „Skąd są dane” (37 058 i 8977) trzeba co jakiś czas odświeżyć z `data/meta.json` (`products`, `ingOk`).
+
 ## Nasze produkty: Lupka zna to, co kupujecie stale (23.12.2026, wersja 4.2.0)
 
 - Tylko w nowym wyglądzie, plik `app/ui-no.js` (`N.ours`). Dolne menu: „Historia” → **„Nasze”**, zakładki Stałe / Ostatnie / Pasują nam.

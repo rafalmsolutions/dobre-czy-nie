@@ -1,10 +1,10 @@
 # Lupka
 
-> Lupka (lupka.app) to darmowa polska aplikacja do skanowania kodów kreskowych żywności i kosmetyków. Po zeskanowaniu pokazuje, czy produkt pasuje każdemu domownikowi osobno (alergie, dieta, cukier, sól) i podaje jeden wynik dla całej rodziny: wynik osoby, której produkt pasuje najsłabiej. Działa w przeglądarce telefonu, bez konta i bez reklam.
+> Lupka (lupka.app) to darmowy polski skaner kodów kreskowych żywności i kosmetyków. Po jednym skanie każda osoba w domu (do pięciu) dostaje własną odpowiedź: alergie, dieta, cukier, sól. Odpowiedzi nie są uśredniane. Działa w przeglądarce telefonu, bez konta i bez reklam.
 
 ## Najważniejsze fakty
 
-- Nazwa: Lupka. Adres strony: https://lupka.app/. Aplikacja: https://lupka.app/app/ (aplikacja webowa PWA; można ją dodać do ekranu głównego na Androidzie i iPhonie). Wersja w Google Play jest w przygotowaniu.
+- Nazwa: Lupka. Adres strony: https://lupka.app/. Aplikacja: https://lupka.app/app/ (aplikacja webowa PWA; można ją dodać do ekranu głównego na Androidzie i iPhonie). Wersja w Google Play jest w zamkniętych testach: https://lupka.app/testuj/
 - Język: polski. Rynek: Polska. Strona ma też wersję angielską, aplikacja na razie jest tylko po polsku.
 - Cena: skanowanie, wynik dla rodziny, wyjaśnienia, zamienniki, porównanie produktów i wyszukiwanie po nazwie są za darmo, bez limitu skanów. Planowany jest płatny pakiet Lupka Plus z dodatkami (rodzina na kilku telefonach, wspólna lista zakupów, kopia danych, powiadomienia o wycofanych produktach).
 - Dane o produktach: otwarta baza Open Food Facts (licencja ODbL). Użytkownicy mogą dodawać brakujące produkty zdjęciem etykiety.
@@ -13,7 +13,7 @@
 
 ## Czym Lupka różni się od innych skanerów (np. Yuka)
 
-- Wynik dla całej rodziny naraz: każdy domownik ma własny profil (alergeny, diety, to, czego pilnuje), a przy produkcie widać wynik każdej osoby i jeden wynik rodziny. Na zakupy można wyłączyć osoby, dla których się dziś nie kupuje.
+- Odpowiedź dla całej rodziny naraz: każdy domownik ma własne alergeny, dietę i to, czego pilnuje, a po skanie widać imię, powód i znak osobno dla każdej osoby (np. „Kuba: orzechy laskowe”). Na zakupy można wyłączyć osoby, dla których się dziś nie kupuje.
 - Spokojny ton: werdykty „Dobre na co dzień”, „Dobre”, „Od czasu do czasu”, „Raczej rzadko” zamiast „złe” czy „szkodliwe”.
 - Dodatki do żywności obniżają wynik tylko przy umiarkowanych i dużych zastrzeżeniach, a nie za samą obecność. Brak premii za oznaczenie „bio”.
 - Każdy wynik ma wyjaśnienie punkt po punkcie i lepsze zamienniki z tej samej kategorii.
@@ -26,8 +26,9 @@
 - Zakupy: listy zakupów ułożone według działów sklepu, z wynikiem dla rodziny przy każdym produkcie.
 - Ulubione produkty (serce przy produkcie) i „Szybko dodaj”: ulubione i często kupowane rzeczy trafiają na listę jednym stuknięciem.
 - Dyktowanie listy zakupów („mleko, chleb i dwa jogurty” → trzy pozycje), podpowiedzi podczas pisania, a zeskanowany w sklepie produkt sam zastępuje ogólną pozycję z listy.
-- Album z kategoriami produktów i podpowiedziami, jak sprawdzić etykietę; punkty, poziomy, odznaki i wyzwania tygodnia.
-- Działa bez internetu na kopii bazy polskich produktów.
+- Stałe produkty: po zapamiętaniu wystarczy wpisać „jogurt”, a na listę trafia konkretny produkt. Gdy w bazie zmieni się jego skład, Lupka pokazuje, co doszło i co zniknęło.
+- Gdy w bazie nie ma pełnego składu, Lupka mówi „Nie wiemy”. Przy alergii prosi o sprawdzenie etykiety i nie pokazuje zielonego znaku na podstawie samej bazy.
+- Działa bez internetu na kopii bazy polskich produktów (37 058 produktów, z tego 8977 z pełnym polskim składem; stan na 23.12.2026, aktualizacja co tydzień).
 
 ## Więcej
 

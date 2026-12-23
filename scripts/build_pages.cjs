@@ -52,17 +52,17 @@ try { meta = JSON.parse(fs.readFileSync(path.join(DATA, 'meta.json'), 'utf8')); 
 const BUILT = meta && meta.built ? meta.built : today;
 
 /* ---------- Wygląd (jak strona główna) ---------- */
-const LOGO = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-lupka" viewBox="0 0 100 100"><path d="M68 68L86 86" stroke="#2B2C30" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="42" r="22" fill="#FFFFFF"/><path d="M50.65 15.37A28 28 0 0 1 37.14 69.57" fill="none" stroke="#2E9E55" stroke-width="12" stroke-linecap="round"/><path d="M21.86 61.45A28 28 0 0 1 14.61 36.18" fill="none" stroke="#E5533D" stroke-width="12" stroke-linecap="round"/><path d="M22.55 21.86A28 28 0 0 1 32.42 15.69" fill="none" stroke="#F2B43C" stroke-width="12" stroke-linecap="round"/></symbol></svg>';
-const CSS = `:root{--bg:#E8E9EB;--ink:#2B2C30;--muted:#5E6066;--line:#D7D9DD;--g:#2E9E55;--y:#F2B43C;--r:#E5533D;--f-d:'Montserrat',system-ui,sans-serif;--f-b:'Mulish',system-ui,sans-serif}
+const LOGO = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-lupka" viewBox="0 0 100 100"><path d="M68 68L86 86" stroke="#10243E" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="42" r="22" fill="#FFFFFF"/><path d="M50.65 15.37A28 28 0 0 1 37.14 69.57" fill="none" stroke="#2E9E55" stroke-width="12" stroke-linecap="round"/><path d="M21.86 61.45A28 28 0 0 1 14.61 36.18" fill="none" stroke="#E5533D" stroke-width="12" stroke-linecap="round"/><path d="M22.55 21.86A28 28 0 0 1 32.42 15.69" fill="none" stroke="#F2B43C" stroke-width="12" stroke-linecap="round"/></symbol></svg>';
+const CSS = `:root{--bg:#E3ECF6;--ink:#10243E;--muted:#48607C;--line:#C7D7EA;--g:#2E9E55;--y:#F2B43C;--r:#E5533D;--f-d:Outfit,system-ui,sans-serif;--f-b:Outfit,system-ui,sans-serif}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-b);font-size:17px;line-height:1.6}
 a{color:inherit}.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 h1,h2,h3{font-family:var(--f-d);letter-spacing:-.02em;line-height:1.12;margin:0}
-h1{font-size:clamp(32px,5vw,50px);font-weight:900;margin:10px 0 16px}
+h1{font-size:clamp(32px,5vw,50px);font-weight:700;margin:10px 0 16px}
 h2{font-size:clamp(23px,3vw,30px);font-weight:800;margin:44px 0 12px}h3{font-size:19px;font-weight:800;margin:24px 0 6px}
 p{margin:0 0 14px}ul,ol{margin:0 0 14px;padding-left:22px}li{margin:4px 0}
-.kick{font-size:12.5px;font-weight:800;letter-spacing:.12em;color:#26864A;text-transform:uppercase}
-.lead{font-size:19px;color:#3E4046}.muted{color:var(--muted)}.small{font-size:14.5px}
+.kick{font-size:12.5px;font-weight:800;letter-spacing:0;color:#48607C;display:none}
+.lead{font-size:19px;color:#10243E}.muted{color:var(--muted)}.small{font-size:14.5px}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;font-size:15px;text-decoration:none;border:2px solid var(--ink);white-space:nowrap}
 .btn.ghost{background:transparent;color:var(--ink)}
 header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -71,31 +71,31 @@ header .wrap{display:flex;align-items:center;gap:22px;height:64px}
 nav.links{display:flex;gap:24px;font-weight:800;font-size:15px;flex:1;margin-left:14px}nav.links a{text-decoration:none;opacity:.8}nav.links a:hover,nav.links a[aria-current]{opacity:1}nav.links a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px}
 main{padding:18px 0 40px}.doc{max-width:860px}
 .crumbs{font-size:14px;font-weight:700;color:var(--muted);margin-top:10px}.crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
-.card{background:#fff;border-radius:24px;padding:22px 24px;margin:16px 0}
-.note{background:#fff;border-left:6px solid var(--y);border-radius:16px;padding:14px 18px;margin:16px 0;font-size:15.5px}
+.card{background:#fff;border-radius:32px;padding:22px 24px;margin:16px 0}
+.note{background:#fff;background:#FFD452;border-radius:28px;padding:14px 18px;margin:16px 0;font-size:15.5px}
 .tbl{width:100%;border-collapse:collapse;background:#fff;border-radius:20px;overflow:hidden;font-size:15.5px;margin:12px 0 18px}
-.tbl th,.tbl td{text-align:left;padding:11px 14px;border-bottom:1px solid #ECEDEF;vertical-align:top}.tbl th{font-family:var(--f-d);font-size:13.5px;letter-spacing:.02em;background:#F6F6F7}
+.tbl th,.tbl td{text-align:left;padding:11px 14px;border-bottom:1px solid #E3ECF6;vertical-align:top}.tbl th{font-family:var(--f-d);font-size:13.5px;letter-spacing:.02em;background:#C7D7EA}
 .tbl tr:last-child td{border-bottom:0}.tbl td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .ring{--s:56px;position:relative;flex:none;width:var(--s);height:var(--s);border-radius:50%;background:conic-gradient(var(--sc) var(--pdeg),#DADCE0 0);display:grid;place-items:center}
-.ring::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}.ring b{position:relative;font-family:var(--f-d);font-weight:900;font-size:calc(var(--s)*.32)}
+.ring::before{content:"";position:absolute;inset:6px;border-radius:50%;background:#fff}.ring b{position:relative;font-family:var(--f-d);font-weight:700;font-size:calc(var(--s)*.32)}
 .verdicts{display:flex;height:16px;border-radius:999px;overflow:hidden;margin:10px 0 8px;background:#DADCE0}.verdicts i{display:block;height:100%}
 .legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14.5px;font-weight:700}.legend span::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:7px;vertical-align:-1px}
 .plist{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}
-.prod{display:flex;gap:14px;align-items:center;background:#fff;border-radius:20px;padding:12px 16px 12px 12px}
-.prod .pos{font-family:var(--f-d);font-weight:900;font-size:15px;color:var(--muted);width:22px;text-align:center;flex:none}
+.prod{display:flex;gap:14px;align-items:center;background:#fff;border-radius:28px;padding:12px 16px 12px 12px}
+.prod .pos{font-family:var(--f-d);font-weight:700;font-size:15px;color:var(--muted);width:22px;text-align:center;flex:none}
 .prod img,.prod .noimg{width:58px;height:58px;border-radius:14px;object-fit:contain;background:#F2F3F4;flex:none}
 .prod .t{flex:1;min-width:0}.prod .t b{display:block;font-size:16.5px;line-height:1.3}.prod .t span{display:block;font-size:14px;color:var(--muted);line-height:1.4}
-.prod .facts{font-size:13.5px;color:#3E4046;margin-top:3px}.prod .v{font-size:12.5px;font-weight:800;text-align:center;width:84px;flex:none;line-height:1.25}
+.prod .facts{font-size:13.5px;color:#10243E;margin-top:3px}.prod .v{font-size:12.5px;font-weight:800;text-align:center;width:84px;flex:none;line-height:1.25}
 .prod a.go{font-size:13.5px;font-weight:800}
 .tips{display:grid;gap:12px}.tip{background:#fff;border-radius:20px;padding:16px 20px}.tip b{font-family:var(--f-d)}
 .cats{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin:12px 0 8px}
-.cat{display:flex;gap:12px;align-items:center;background:#fff;border-radius:20px;padding:14px 16px;text-decoration:none}.cat .ct b{display:block;font-size:16.5px}.cat .ct span{display:block;font-size:13.5px;color:var(--muted);line-height:1.4}
+.cat{display:flex;gap:12px;align-items:center;background:#fff;border-radius:28px;padding:14px 16px;text-decoration:none}.cat .ct b{display:block;font-size:16.5px}.cat .ct span{display:block;font-size:13.5px;color:var(--muted);line-height:1.4}
 .cta{display:flex;flex-wrap:wrap;gap:12px;align-items:center;background:var(--ink);color:#fff;border-radius:26px;padding:22px 24px;margin:28px 0}.cta p{flex:1 1 300px;margin:0;font-weight:700}.cta .btn{background:#fff;color:var(--ink);border-color:#fff}
-.vs th:nth-child(2),.vs td:nth-child(2){background:#F1F8F3}.wide{position:relative;left:50%;transform:translateX(-50%);width:min(1160px,calc(100vw - 40px))}.apps{min-width:900px;font-size:14.5px}.apps td,.apps th{min-width:150px}.apps td:first-child{min-width:130px}
+.vs th:nth-child(2),.vs td:nth-child(2){background:#E4F8EB}.wide{position:relative;left:50%;transform:translateX(-50%);width:min(1160px,calc(100vw - 40px))}.apps{min-width:900px;font-size:14.5px}.apps td,.apps th{min-width:150px}.apps td:first-child{min-width:130px}
 details{background:#fff;border-radius:18px;padding:14px 18px;margin:10px 0}summary{font-weight:800;cursor:pointer}details p{margin:10px 0 0}
 .src{font-size:14.5px}.src li{margin:6px 0}
-footer{padding:26px 0 50px}footer .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 26px;border-top:1px solid #CFD1D5;padding-top:24px;flex-wrap:wrap}
+footer{padding:26px 0 50px}footer .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 26px;padding-top:24px;flex-wrap:wrap}
 footer .links{display:flex;gap:10px 22px;flex-wrap:wrap;font-weight:800;font-size:14.5px}footer .muted{font-weight:700;font-size:14px}
 @media (max-width:760px){nav.links{display:none}header .wrap{justify-content:space-between}body{font-size:16.5px}.lead{font-size:17.5px}
 .card{padding:18px}.prod{padding:10px 12px 10px 8px;gap:10px}.prod .pos{display:none}.prod img,.prod .noimg{width:50px;height:50px}.prod .v{display:none}.prod .ring{--s:46px!important}
@@ -111,7 +111,7 @@ const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage 
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${BASE}${p}">
 <meta name="robots" content="index,follow,max-image-preview:large">
-<meta name="theme-color" content="#E8E9EB">
+<meta name="theme-color" content="#E3ECF6">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <meta property="og:type" content="article">
@@ -123,7 +123,7 @@ const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage 
 <meta property="og:image" content="${ogImage || BASE + '/img/og.jpg'}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&family=Mulish:wght@400;700;800&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap">
 <style>${CSS}</style>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [].concat(ld || [], crumbs ? [{ '@type': 'BreadcrumbList', itemListElement: crumbs.map(([u, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: BASE + u })) }] : []) }).replace(/</g, '\\u003c')}</script>
 </head>
@@ -231,7 +231,7 @@ ${[0, 1, 2, 3].map(l => `<tr><td><b>${L[l][0].toUpperCase() + L[l].slice(1)}</b>
 <p class="small muted">Progi „mało” pochodzą z unijnych oświadczeń żywieniowych (rozporządzenie 1924/2006), progi „dużo” z brytyjskiego oznaczenia kolorami na opakowaniach. Białko: źródło od 5 g, dużo od 10 g na 100 g. Błonnik: źródło od 3 g, dużo od 6 g.</p>
 
 <h2>5. Wynik rodziny: najsłabsza osoba, nie średnia</h2>
-<p>Przy kilku osobach Lupka pokazuje wynik każdej z nich i jeden wynik rodziny: dopasowanie osoby, której produkt pasuje najsłabiej. Przykład: płatki owsiane pasują Oli i Ani w 100%, ale Kuba nie je glutenu (5%). Średnia dałaby ${avg}%, czyli „Dobre”, i problem Kuby zginąłby w liczbie. Lupka pokaże 5% i „Nie dla Kuby · gluten”.</p>
+<p>Przy kilku osobach Lupka pokazuje wynik każdej z nich i jeden wynik rodziny: dopasowanie osoby, której produkt pasuje najsłabiej. Przykład: płatki owsiane pasują Oli i Ani w 100%, ale Kuba nie je glutenu (5%). Średnia dałaby ${avg}%, czyli „Dobre”, i problem Kuby zginąłby w liczbie. Lupka pokaże „Nie dla Kuby” i powód: gluten. W nowym wyglądzie (od grudnia 2026) każda osoba ma własny kafel ze słowem zamiast procentu, a ocenę składu na 100 znajdziesz w „Pełnym składzie”.</p>
 <p>Na zakupy można wyłączyć osoby, dla których dziś się nie kupuje. Wtedy wynik liczy się tylko dla włączonych.</p>
 
 <h2>6. Na tle podobnych produktów i zamienniki</h2>
@@ -336,7 +336,7 @@ function appsPage() {
     ['Wyszukiwanie po nazwie', ['Za darmo', 'Tak [1]', 'W Premium [5]', 'Tak', 'Tak (filtry produktów) [8]']],
     ['Baza produktów', [`Ta sama co Open Food Facts obok: ponad 3 mln produktów na świecie [7]. Polskie (${nProd}) działają też bez internetu`, 'Ponad 300 000 produktów [1]', '4 mln spożywczych i 2 mln kosmetyków [4]', 'Ponad 3 mln produktów na świecie [7]', '14 400 produktów z Biedronki, Lidla, Żabki i Auchan [8]']],
     ['Kosmetyki', ['Tak (skład INCI)', 'Tak [1]', 'Tak [4]', 'Osobna baza Open Beauty Facts', 'Nie znaleźliśmy w opisie']],
-    ['Dodatki', ['Porównanie 2–3 produktów, półki (listy zakupów), album i nagrody', 'Porównywanie i dodawanie produktów [1]', 'Rekomendacje lepszych produktów [4]', 'Dodawanie produktów i zdjęć, ślad węglowy [7]', '480 przepisów, lista zakupów, kalorie [8]']],
+    ['Dodatki', ['Lista zakupów z dyktowaniem, stałe produkty i informacja o zmianie składu, porównanie 2–3 produktów', 'Porównywanie i dodawanie produktów [1]', 'Rekomendacje lepszych produktów [4]', 'Dodawanie produktów i zdjęć, ślad węglowy [7]', '480 przepisów, lista zakupów, kalorie [8]']],
     ['Ocena w Google Play', ['Jeszcze nie ma (wkrótce)', '4,9 (61,4 tys. opinii), ponad 1 mln pobrań [1]', '5,0 (189 tys. opinii), ponad 10 mln pobrań [4]', '3,4 (7,73 tys. opinii), ponad 1 mln pobrań [7]', '4,6 w App Store i Google Play (wg strony) [8]']]
   ];
   const SRC = [
@@ -436,7 +436,7 @@ function categoryPage(k, all) {
   };
   const item = (r, i) => `<li class="prod"><span class="pos">${i + 1}</span>${r.pr.image ? `<img src="${esc(r.pr.image)}" alt="" width="58" height="58" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.className='noimg';this.removeAttribute('src')">` : '<span class="noimg"></span>'}
 <span class="t"><b>${esc(r.pr.name)}</b><span>${esc([r.pr.brand, r.pr.quantity].filter(Boolean).join(' · '))}</span><span class="facts">${esc(facts(r))}</span><a class="go" href="/app/#/p/${esc(r.pr.code)}">Sprawdź dla rodziny →</a></span>
-${ring(r.an.score, 50)}<span class="v" style="color:color-mix(in srgb,${scoreColor(r.an.score)} 62%,#2B2C30)">${esc(C.grade(r.an.score).label)}</span></li>`;
+${ring(r.an.score, 50)}<span class="v" style="color:color-mix(in srgb,${scoreColor(r.an.score)} 62%,#10243E)">${esc(C.grade(r.an.score).label)}</span></li>`;
   const tips = issues.length ? `<h2>Na co patrzeć na etykiecie</h2>
 <p>Najczęstsze powody niższej oceny w tej kategorii:</p>
 <div class="tips">${issues.map(i => `<div class="tip"><b>${pctOf(i.n, n)}% ma ${esc(i.label(drinks))}.</b><br>${esc(LABEL_TIP[i.tip] || '')}</div>`).join('')}</div>` : '';
