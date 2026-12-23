@@ -416,9 +416,9 @@
 
   /* Kafle: { name, why, k, size, id } + wysokości wierszy. */
   function tilesOf(cur, ppl, solo, seen) {
-    const src = cur.local || cur.prod.localIngr ? (cur.prod.via === 'photo' ? 'W składzie ze zdjęcia' : 'We wpisanym składzie') : 'W składzie z bazy';
+    const src = cur.local || cur.prod.localIngr ? 'We wpisanym składzie' : 'W składzie z bazy';
     const s = (A.store.get('d-labels', {}) || {})[cur.prod.code];
-    const askText = look => seen === 'now' ? `Etykieta sprawdzona ${day(s.at)}. Przypomnimy ${monthIn(s.at + HALF_YEAR)}.` : seen === 'late' ? `Etykietę sprawdzono ${day(s.at)}. Minęło pół roku, zajrzyj jeszcze raz.` : seen === 'old' ? 'Baza zmieniła skład po Twoim sprawdzeniu. Zajrzyj jeszcze raz.' : `${src} nie ma ${look}. Sprawdź etykietę.`;
+    const askText = look => seen === 'now' ? `Etykieta sprawdzona ${day(s.at)}. Przypomnimy ${monthIn(s.at + HALF_YEAR)}.` : seen === 'late' ? `Etykietę sprawdzono ${day(s.at)}. Minęło pół roku, zajrzyj jeszcze raz.` : seen === 'old' ? 'Baza zmieniła skład po Twoim sprawdzeniu. Zajrzyj jeszcze raz.' : cur.prod.via === 'photo' && (cur.local || cur.prod.localIngr) ? `Na zdjęciu nie widać ${look}. Sprawdź etykietę.` : `${src} nie ma ${look}. Sprawdź etykietę.`;
     let list;
     if (solo) {
       const fresh = cur.prod.kind !== 'cosmetic' && noRules(cur.prod);
