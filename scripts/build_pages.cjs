@@ -15,7 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const DATA = arg('data', path.join(ROOT, 'data'));
 const OUT = arg('out', ROOT);
 const BASE = 'https://lupka.app';
-const W = require('./wyglad.cjs');
+const W = require('./wyglad.cjs'), K = require('./kategorie.cjs');
 
 /* ---------- Logika aplikacji (te same pliki co w telefonie) ---------- */
 const ctx = { console, Intl, URL };
@@ -327,9 +327,8 @@ const testPage = () => page({
 
 /* ---------- 3. Kategorie ---------- */
 const TOP_N = 10, MIN_SCORED = 8;
-const FOREIGN = /[éèêëàâäçîïôöûùüßñåøæ]/i;
 const EN_WORDS = /\b(the|with|and|of|flakes|drink|rice|coffee|beans|tomatoes|almonds|apricot|peanuts?|organic|natural|sauce|cheese|juice|milk|chocolate|water|tea|whole|peeled|dried|pure|bread|soup|yogurt|yoghurt|cookies|crackers)\b/i;
-const looksPolish = name => !FOREIGN.test(name) && !(EN_WORDS.test(name) && !/[ąćęłńóśźż]/i.test(name));
+const looksPolish = name => !(EN_WORDS.test(name) && !/[ąćęłńóśźż]/i.test(name));
 const nameKey = s => slug(s).replace(/-/g, '');
 /* Najczęstsze powody niższej oceny w kategorii: każdy z wartością i podpowiedzią, gdzie to sprawdzić na etykiecie. */
 const ISSUES = [
@@ -348,83 +347,36 @@ function loadCategory(c) {
   const scored = all.filter(r => r.pr.name && r.an.score != null && r.an.parts.length >= 2);
   if (scored.length < MIN_SCORED) return null;
   const seen = new Set();
-  const top = scored.filter(r => looksPolish(r.pr.name)).sort((a, b) => b.an.score - a.an.score || b.scans - a.scans)
-    .filter(r => { const k = nameKey(r.pr.name) + '|' + nameKey(r.pr.brand); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, TOP_N);
+  const row = r => ({ code: r.pr.code, name: K.calm(r.pr.name), brand: K.brandName(r.pr.brand), qty: r.pr.quantity, sugars: r.pr.nutriments.sugars, salt: r.pr.nutriments.salt, protein: r.pr.nutriments.proteins, adds: r.an.additivesKnown ? r.an.additives.length : null, score: r.an.score, image: r.pr.image });
+  const list = scored.filter(r => looksPolish(r.pr.name)).sort((a, b) => b.an.score - a.an.score || b.scans - a.scans).map(row)
+    .filter(p => { const k = nameKey(p.name) + '|' + nameKey(p.brand); if (seen.has(k)) return false; seen.add(k); return true; });
+  const top = K.pickTop(c.key, c.group, list, C.THRESH.sugars[scored.filter(r => r.pr.drink).length > scored.length / 2 ? 'drink' : 'food'][1], TOP_N);
   const v = [0, 0, 0, 0]; scored.forEach(r => v[r.an.score >= 75 ? 0 : r.an.score >= 50 ? 1 : r.an.score >= 25 ? 2 : 3]++);
   const drinks = scored.filter(r => r.pr.drink).length > scored.length / 2;
   const issues = ISSUES.map(i => ({ ...i, n: scored.filter(i.test).length })).filter(i => i.n / scored.length >= 0.15).sort((a, b) => b.n - a.n).slice(0, 3);
   const med = k => { const xs = scored.map(r => r.pr.nutriments[k]).filter(x => x != null).sort((a, b) => a - b); return xs.length >= 5 ? xs[Math.floor(xs.length / 2)] : null; };
-  return { c, slug: slug(c.label), count: d.count || all.length, sample: all.length, scored, top, v, drinks, issues, med: { sugars: med('sugars'), salt: med('salt') } };
+  const n = scored.length;
+  return { slug: slug(c.label), label: c.label, group: c.group, key: c.key, n, sample: all.length, good: pctOf(v[0] + v[1], n), v: v.map(x => pctOf(x, n)), drinks,
+    issues: issues.map(i => ({ pct: pctOf(i.n, n), label: i.label(drinks), tip: LABEL_TIP[i.tip] || '' })), top, medSugar: med('sugars') };
 }
-const VCOL = [scoreColor(100), scoreColor(62), scoreColor(37), scoreColor(10)];
-const VLAB = ['Dobre na co dzień', 'Dobre', 'Od czasu do czasu', 'Raczej rzadko'];
-const lc = s => s.charAt(0).toLowerCase() + s.slice(1);
 const nProd = n => `${n} ${n === 1 ? 'produkt' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'produkty' : 'produktów'}`;
 function categoryPage(k, all) {
-  const { c, scored, top, v, drinks, issues, med } = k, n = scored.length, unit = drinks ? '100 ml' : '100 g';
-  const name = c.label, best = top[0];
-  const goodShare = pctOf(v[0] + v[1], n);
-  const facts = r => {
-    const nm = r.pr.nutriments, out = [];
-    if (nm.sugars != null) out.push(`cukry ${num(nm.sugars)} g`);
-    if (nm.salt != null) out.push(`sól ${num(nm.salt, 2)} g`);
-    if (nm.proteins != null && nm.proteins >= 5) out.push(`białko ${num(nm.proteins)} g`);
-    const ad = r.an.additivesKnown ? r.an.additives.length : null;
-    return (out.length ? out.join(' · ') + ` na ${unit}` : '') + (ad == null ? '' : (out.length ? ' · ' : '') + (ad ? `dodatki: ${ad}` : 'bez dodatków'));
-  };
-  const item = (r, i) => `<li class="prod"><span class="pos">${i + 1}</span>${r.pr.image ? `<img src="${esc(r.pr.image)}" alt="" width="58" height="58" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.className='noimg';this.removeAttribute('src')">` : '<span class="noimg"></span>'}
-<span class="t"><b>${esc(r.pr.name)}</b><span>${esc([r.pr.brand, r.pr.quantity].filter(Boolean).join(' · '))}</span><span class="facts">${esc(facts(r))}</span><a class="go" href="/app/#/p/${esc(r.pr.code)}">Sprawdź dla rodziny →</a></span>
-${ring(r.an.score, 50)}<span class="v" style="color:color-mix(in srgb,${scoreColor(r.an.score)} 62%,#10243E)">${esc(C.grade(r.an.score).label)}</span></li>`;
-  const tips = issues.length ? `<h2>Na co patrzeć na etykiecie</h2>
-<p>Najczęstsze powody niższej oceny w tej kategorii:</p>
-<div class="tips">${issues.map(i => `<div class="tip"><b>${pctOf(i.n, n)}% ma ${esc(i.label(drinks))}.</b><br>${esc(LABEL_TIP[i.tip] || '')}</div>`).join('')}</div>` : '';
-  const others = all.filter(x => x !== k && x.c.group === c.group).slice(0, 6);
-  const faq = [
-    [`Który produkt z kategorii „${name}” ma najlepszy skład?`, best ? `W naszej kopii bazy najwyższą ocenę składu ma ${best.pr.name}${best.pr.brand ? ` (${best.pr.brand})` : ''}: ${best.an.score}/100, „${C.grade(best.an.score).label}”. Pełna lista ${TOP_N} najlepszych jest wyżej.` : ''],
-    [`Ile produktów z tej kategorii ma dobrą ocenę?`, `${goodShare}% z ${n} ocenionych produktów ma ocenę co najmniej 50/100 („Dobre” albo „Dobre na co dzień”).`],
-    med.sugars != null ? [`Ile cukru mają produkty z kategorii „${name}”?`, `Połowa ocenionych produktów ma najwyżej ${num(med.sugars)} g cukrów na ${unit}. Mało cukru to do ${num(C.THRESH.sugars[drinks ? 'drink' : 'food'][0], 2)} g na ${unit}.`] : null,
-    [`Czy ta lista uwzględnia alergie?`, `Nie. To ogólna ocena składu, taka sama dla wszystkich. W aplikacji Lupka ta sama kategoria jest posortowana dla Ciebie i Twojej rodziny: produkty z alergenami, których nie jecie, trafiają na koniec z powodem.`]
-  ].filter(Boolean).filter(q => q[1]);
-  const body = `
-<p class="small muted">Dane: Open Food Facts, kopia z ${dayPl(BUILT)}. Ocenionych produktów: ${n} spośród ${k.sample} najpopularniejszych w Polsce${k.count > k.sample ? ` (w bazie jest ich ${k.count})` : ''}. Kolejność zależy tylko od oceny składu, nikt za nią nie płaci.</p>
-<div class="card"><b>Oceny w kategorii „${esc(name)}”</b>
-<div class="verdicts" role="img" aria-label="${VLAB.map((l, i) => `${l}: ${pctOf(v[i], n)}%`).join(', ')}">${v.map((x, i) => x ? `<i style="width:${100 * x / n}%;background:${VCOL[i]}"></i>` : '').join('')}</div>
-<div class="legend">${VLAB.map((l, i) => `<span style="--c:${VCOL[i]}">${l}: ${pctOf(v[i], n)}%</span>`).join('')}</div></div>
-<h2>${TOP_N} produktów z najlepszym składem</h2>
-<ol class="plist">${top.map(item).join('')}</ol>
-<p class="small muted">Przy równej ocenie wyżej jest produkt częściej skanowany. Wartości na ${unit}. Zdjęcia: Open Food Facts (CC BY-SA). Dane mogą zawierać błędy: przy alergii sprawdź etykietę, a błąd zgłoś przy produkcie w aplikacji.</p>
-${cta(`Ta sama lista, ale dla Twojej rodziny: z alergiami i tym, czego pilnujecie.`, `/app/#/lista/${c.key}`, 'Otwórz kategorię w Lupce')}
-${tips}
-<h2>Pytania</h2>
-${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}
-<p class="small">Jak liczymy ocenę składu: <a href="/jak-liczymy/">metoda Lupki</a>.</p>
-${others.length ? `<h2>Podobne kategorie</h2><div class="cats">${others.map(catTile).join('')}</div>` : ''}`;
   const when = monthPl(BUILT);
   return page({
-    path: `/kategorie/${k.slug}/`, title: `${name}: które wybrać? Najlepszy skład (${when}) – Lupka`,
-    h1: `${esc(name)}: które wybrać?`, kick: 'NAJLEPSZY SKŁAD',
-    desc: `${name}: ${TOP_N} produktów z najlepszym składem według Lupki (${when}). Porównanie ${nProd(n)} z polskich sklepów: cukier, sól, dodatki. ${goodShare}% ma ocenę „Dobre” lub lepszą.`,
-    lead: `Porównaliśmy ${nProd(n)} z kategorii „${esc(name)}” z polskich sklepów pod kątem wartości odżywczej, dodatków i przetworzenia. ${best ? `Najlepiej wypada ${esc(best.pr.name)}${best.pr.brand ? ` (${esc(best.pr.brand)})` : ''}.` : ''}`,
-    body, crumbs: [['/', 'Lupka'], ['/kategorie/', 'Kategorie'], [`/kategorie/${k.slug}/`, name]],
-    ld: [ORG, { '@type': 'ItemList', name: `${name} z najlepszym składem`, numberOfItems: top.length, itemListOrder: 'https://schema.org/ItemListOrderDescending',
-      itemListElement: top.map((r, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'Product', name: r.pr.name, ...(r.pr.brand ? { brand: { '@type': 'Brand', name: r.pr.brand } } : {}), gtin: r.pr.code, ...(r.pr.image ? { image: r.pr.image } : {}) } })) }]
+    path: `/kategorie/${k.slug}/`, title: `${k.label}: które wybrać? Najlepszy skład (${when}) – Lupka`, css: K.SHELF_CSS, raw: K.shelfBody(k, all, dayPl(BUILT)),
+    desc: `${k.label} z najlepszym składem według Lupki (${when}). Porównaliśmy ${nProd(k.n)} z polskich sklepów: cukier, sól, dodatki. ${k.good}% ma dobrą ocenę.`,
+    crumbs: [['/', 'Lupka'], ['/kategorie/', 'Najlepszy skład'], [`/kategorie/${k.slug}/`, k.label]],
+    ld: [ORG, { '@type': 'ItemList', name: `${k.label} z najlepszym składem`, numberOfItems: k.top.length, itemListOrder: 'https://schema.org/ItemListOrderDescending',
+      itemListElement: k.top.map((p, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'Product', name: p.name, ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}), gtin: p.code, ...(p.image ? { image: p.image } : {}) } })) }]
   });
 }
-const catTile = k => `<a class="cat" href="/kategorie/${k.slug}/">${ring(pctOf(k.v[0] + k.v[1], k.scored.length), 46)}<span class="ct"><b>${esc(k.c.label)}</b><span>${k.scored.length} ocenionych · ${pctOf(k.v[0] + k.v[1], k.scored.length)}% dobrych${k.top[0] ? ` · najlepszy: ${esc(k.top[0].pr.name)}` : ''}</span></span></a>`;
-const GROUPS = [['dairy', 'Nabiał'], ['breakfast', 'Śniadanie'], ['meat', 'Mięso i ryby'], ['pantry', 'Spiżarnia'], ['ready', 'Dania gotowe i mrożonki'], ['snacks', 'Przekąski i słodycze'], ['drinks', 'Napoje']];
 function indexPage(cats) {
-  const n = cats.reduce((s, k) => s + k.scored.length, 0);
-  const body = `
-<p class="small muted">Dane: Open Food Facts, kopia z ${dayPl(BUILT)}. Liczba w kółku to odsetek produktów z oceną „Dobre” lub lepszą.</p>
-${GROUPS.map(([g, label]) => { const ks = cats.filter(k => k.c.group === g); return ks.length ? `<h2>${label}</h2><div class="cats">${ks.map(catTile).join('')}</div>` : ''; }).join('')}
-<p class="small">Jak liczymy ocenę składu: <a href="/jak-liczymy/">metoda Lupki</a>.</p>
-${cta('W aplikacji te same kategorie są posortowane dla Twojej rodziny.', '/app/', 'Otwórz Lupkę')}`;
+  const n = cats.reduce((s, k) => s + k.n, 0);
   return page({
-    path: '/kategorie/', title: `Produkty z najlepszym składem według kategorii (${monthPl(BUILT)}) – Lupka`, h1: 'Najlepszy skład w każdej kategorii',
-    desc: `Rankingi składu ${cats.length} kategorii produktów z polskich sklepów: jogurty, płatki, wędliny, soki i inne. ${n} ocenionych produktów, dane Open Food Facts.`,
-    kick: 'KATEGORIE', lead: `${cats.length} kategorii, ${n} ocenionych produktów z polskich sklepów. W każdej: najlepsze produkty, najczęstsze minusy i na co patrzeć na etykiecie.`, body,
-    crumbs: [['/', 'Lupka'], ['/kategorie/', 'Kategorie']],
-    ld: [ORG, { '@type': 'CollectionPage', name: 'Najlepszy skład w każdej kategorii', inLanguage: 'pl-PL', dateModified: BUILT.slice(0, 10) }]
+    path: '/kategorie/', title: `Produkty z najlepszym składem według kategorii (${monthPl(BUILT)}) – Lupka`, css: K.INDEX_CSS, raw: K.indexBody(cats, dayPl(BUILT)),
+    desc: `Najlepszy skład w ${cats.length} kategoriach z polskich sklepów: jogurty, płatki, wędliny, soki i inne. ${n} ocenionych produktów, dane Open Food Facts.`,
+    crumbs: [['/', 'Lupka'], ['/kategorie/', 'Najlepszy skład']],
+    ld: [ORG, { '@type': 'CollectionPage', name: 'Najlepszy skład na każdej półce', inLanguage: 'pl-PL', dateModified: BUILT.slice(0, 10) }]
   });
 }
 
@@ -437,9 +389,11 @@ write('testuj/index.html', testPage());
 let cats = [];
 if (fs.existsSync(path.join(DATA, 'c'))) {
   const seenSlug = new Set();
-  cats = C.SHOP_CATEGORIES.map(loadCategory).filter(k => k && !seenSlug.has(k.slug) && seenSlug.add(k.slug));
+  cats = C.SHOP_CATEGORIES.filter(c => !K.SKIP.has(c.key)).map(loadCategory).filter(k => k && !seenSlug.has(k.slug) && seenSlug.add(k.slug));
   cats.forEach(k => { write(`kategorie/${k.slug}/index.html`, categoryPage(k, cats)); urls.push([`/kategorie/${k.slug}/`, BUILT]); });
   if (cats.length) { write('kategorie/index.html', indexPage(cats)); urls.push(['/kategorie/', BUILT]); }
 }
 write('sitemap.xml', `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(([u, d]) => `  <url><loc>${BASE}${u}</loc><lastmod>${String(d).slice(0, 10)}</lastmod></url>`).join('\n')}\n</urlset>\n`);
 console.log(`Strony: jak-liczymy, lupka-czy-yuka, kategorie: ${cats.length}, w mapie strony: ${urls.length}.`);
+
+module.exports = { categoryPage, indexPage, LABEL_TIP, slug };

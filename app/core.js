@@ -230,6 +230,8 @@ function validBarcode(code) {
   return (10 - (sum % 10)) % 10 === check;
 }
 
+/** Marka do pokazania: pierwsza z listy, bez znacznika języka z bazy („xx:Fruvita”), od wielkiej litery. */
+function brandLabel(v) { const s = String(v || '').split(',')[0].replace(/^\s*[a-z]{2}:/, '').trim(); return /^[a-ząćęłńóśźż]+(\s|$)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function normalizeProduct(p, source) {
   const kind = source === 'obf' ? 'cosmetic' : 'food';
   // 3.0.16: znak ℮ (ilość szacunkowa) z etykiety trafia do bazy jako „℮” albo „e” – „400 g e” → „400 g”.
@@ -241,7 +243,7 @@ function normalizeProduct(p, source) {
   const num = k => { const v = n[k]; if (v === undefined || v === null || v === '') return null; const x = Number(v); return isFinite(x) && x >= 0 ? x : null; };
   const out = {
     code: String(p.code || ''), kind, source, name: name.trim(),
-    brand: String(p.brands || '').split(',')[0].trim(), quantity: cleanQty(p.quantity),
+    brand: brandLabel(p.brands), quantity: cleanQty(p.quantity),
     image: p.image_front_small_url || p.image_front_url || p.image_url || '',
     imageLarge: p.image_front_url || p.image_url || p.image_front_small_url || '',
     imageIngredients: p.image_ingredients_url || '', imageNutrition: p.image_nutrition_url || '',

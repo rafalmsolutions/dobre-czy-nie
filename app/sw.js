@@ -1,6 +1,6 @@
 /* Lupka – service worker aplikacji pod /app/ (od 22.10.2026; wcześniej pod głównym adresem jako „dcn-d-…”).
    Usuwa stare pamięci podręczne („dcn-…”, także dawnej głównej i folderu d/), ale nie rusza archiwum („dcn-arch-…”). */
-const VERSION = 'lupka-4.2.0';
+const VERSION = 'lupka-4.2.1';
 const IMG_CACHE = 'dcn-img'; // zdjęcia produktów (przez pośrednika); wspólne dla wersji, najwyżej IMG_MAX sztuk
 const IMG_MAX = 400;
 // Ikonki nowego wyglądu (img/n) nie są tu wpisane: telefon zapisuje je dopiero przy pierwszym użyciu, żeby inni ich nie pobierali.

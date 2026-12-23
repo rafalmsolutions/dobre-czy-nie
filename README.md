@@ -16,6 +16,10 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Marki bez dopisku „xx:” (23.12.2026, wersja 4.2.1, w przygotowaniu)
+
+- Marka produktu z kopii bazy nie pokazuje już znacznika języka („xx:Fruvita” → „Fruvita”) i zaczyna się od wielkiej litery. Kod: `brandLabel` w `app/core.js`.
+
 ## Nowa strona lupka.app (23.12.2026, w przygotowaniu, gałąź `strona-nowy-wyglad`)
 
 - Strona główna w wyglądzie aplikacji. Motyw: kafel z imieniem. Na pierwszym ekranie żywa odpowiedź (trzy produkty, prawdziwe kody EAN-13), dalej etapy zakupów, przełącznik osoby, stałe produkty, najlepszy skład według kategorii, testerzy, pytania.
@@ -23,6 +27,8 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - **Wyszukiwarki i asystenci AI:** nagłówek i pytania mówią językiem zapytań („Skaner składu dla całej rodziny”, „Jak sprawdzić, czy produkt zawiera gluten, mleko albo orzechy?”), odpowiedzi są w HTML bez skryptu, liczby z bazy mają datę. Bez sztuczek: Google wprost pisze, że llms.txt, dzielenie tekstu na kawałki i dodatkowe znaczniki nie pomagają. `llms.txt` zostaje jako zwięzłe, aktualne fakty.
 - **Podstrony:** wspólny pasek, stopka i kolory w `scripts/wyglad.cjs`; treść składa `scripts/build_pages.cjs`. Polityka i usuwanie danych: te same kolory i czcionka.
 - **Porównanie aplikacji** od nowa: wybierasz, co jest ważne, i widzisz odpowiedź pięciu aplikacji; niżej „Którą wybrać?”, pełna tabela, pytania i źródła. Dane sprawdzone 23.12.2026, w jednym miejscu: `questions` i `SRC` w `scripts/wyglad.cjs`.
+- **Najlepszy skład** (`/kategorie/`) od nowa: spis półek z wyszukiwaniem, „Tu łatwo o dobry skład” i „Tu wybieraj uważnie”; strona półki z trzema najlepszymi, dalszą listą, wynikiem całej półki i tym, na co patrzeć na etykiecie. Kod: `scripts/kategorie.cjs`.
+- Lista najlepszych pomija: produkty z innej półki (skyr w serach, płatki w orzechach), nazwy obcojęzyczne, wartości niemożliwe (sok z 0 g cukru) i produkty z dużą ilością cukru. Piwa nie ma na stronie (bez nagród za alkohol).
 - **Zostań testerem** od nowa: data końca 14 dni, trzy kroki z „Zrobione” (zapis tylko w telefonie), osobny komunikat na iPhonie. Strona powstaje w `build_pages.cjs`; kopia w `testuj/index.html` jest na zapas, po zmianie przebuduj ją i skopiuj.
 - Liczby w pytaniu „Skąd są dane” (37 058 i 8977) trzeba co jakiś czas odświeżyć z `data/meta.json` (`products`, `ingOk`).
 

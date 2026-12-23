@@ -183,4 +183,4 @@ function testBody() {
 ${end('Najpierw grupa testerów, potem instalacja.', 'Dołącz', GROUP)}
 <script>${TEST_JS}</script>`;
 }
-module.exports = { header, footer, BASE_CSS, BIG_CSS, CMP_CSS, TEST_CSS, appsBody, testBody, APPS_ISO };
+module.exports = { esc, nb, shape, faqHtml, end, header, footer, BASE_CSS, BIG_CSS, CMP_CSS, TEST_CSS, appsBody, testBody, APPS_ISO };

@@ -17,10 +17,10 @@ ok(/<link rel="canonical" href="https:\/\/lupka.app\/jak-liczymy\/">/.test(m) &&
 ok(/W wersji Premium/.test(y) && /help.yuka.io/.test(y), 'Yuka: porównanie ze źródłami');
 const ap = read('aplikacje-do-sprawdzania-skladu/index.html');
 ok(['Zdrowe Zakupy', 'Yuka', 'Open Food Facts', 'SkanuJemy'].every(n => ap.includes(n)) && /Stan na \d/.test(ap) && /id="zr8"/.test(ap) && /href="#zr2"/.test(ap), 'porównanie aplikacji: 5 aplikacji, data, źródła z odnośnikami');
-const items = (k.match(/<li class="prod">/g) || []).length;
-ok(items === 10, 'kategoria: 10 produktów (' + items + ')');
+const items = (k.match(/<span class="s">/g) || []).length;
+ok(items >= 3 && items <= 10, 'kategoria: 3–10 produktów (' + items + ')');
 ok(!/Yaourt/.test(k), 'kategoria: bez nazw w obcym języku');
-ok((k.match(/Jogurt naturalny 1</g) || []).length === 1, 'kategoria: bez powtórek');
+ok((k.match(/>Jogurt naturalny 1</g) || []).length === 1, 'kategoria: bez powtórek');
 ok(/"ItemList"/.test(k) && /\/app\/#\/lista\/en:yogurts/.test(k) && /\/app\/#\/p\/59000000000/.test(k), 'kategoria: ItemList, link do listy i do produktu w aplikacji');
 ok(/Porównaliśmy \d+ produkt/.test(k) && !/\d+ jogurty/.test(k), 'kategoria: poprawna odmiana');
 JSON.parse(k.match(/<script type="application\/ld\+json">(.*?)<\/script>/s)[1]);
