@@ -26,6 +26,7 @@
 - Zakupy: listy zakupów ułożone według działów sklepu, z wynikiem dla rodziny przy każdym produkcie.
 - Ulubione produkty (serce przy produkcie) i „Szybko dodaj”: ulubione i często kupowane rzeczy trafiają na listę jednym stuknięciem.
 - Dyktowanie listy zakupów („mleko, chleb i dwa jogurty” → trzy pozycje), podpowiedzi podczas pisania, a zeskanowany w sklepie produkt sam zastępuje ogólną pozycję z listy.
+- Gotowe zestawy w „Zdrowie i potrzeby”: mniej soli, mniej cukru i więcej błonnika, lepsze tłuszcze. Każda osoba wybiera swoje, a przy produkcie widać np. „dużo soli” albo na plus „pełne ziarno”. To ogólne wskazówki o jedzeniu, nie porada lekarska.
 - Stałe produkty: po zapamiętaniu wystarczy wpisać „jogurt”, a na listę trafia konkretny produkt. Gdy w bazie zmieni się jego skład, Lupka pokazuje, co doszło i co zniknęło.
 - Gdy w bazie nie ma pełnego składu, Lupka mówi „Nie wiemy”. Przy alergii prosi o sprawdzenie etykiety i nie pokazuje zielonego znaku na podstawie samej bazy.
 - Działa bez internetu na kopii bazy polskich produktów (37 058 produktów, z tego 8977 z pełnym polskim składem; stan na 23.12.2026, aktualizacja co tydzień).

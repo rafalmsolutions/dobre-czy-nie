@@ -66,13 +66,15 @@ const SRC = [
   ['SkanuJemy w App Store', 'https://apps.apple.com/pl/app/skanujemy/id6748965601'],
   ['Open Food Facts w App Store', 'https://apps.apple.com/pl/app/open-food-facts-product-scan/id588797948'],
   ['Yuka: ostrzeżenia i diety', 'https://help.yuka.io/l/en/article/qzr8gkygvp-food-preferences'],
-  ['Yuka w App Store', 'https://apps.apple.com/DE/app/id1092799236']
+  ['Yuka w App Store', 'https://apps.apple.com/DE/app/id1092799236'],
+  ['Open Food Facts: własne kryteria', 'https://blog.openfoodfacts.org/en/news/choosing-the-best-food-becomes-personal-on-open-food-facts']
 ];
 const NONE = ['unk', 'Nie znaleźliśmy w opisie'];
 /* Odpowiedź: [yes | part | no | unk, tekst]. Kolejność kolumn: Lupka, Zdrowe Zakupy, Yuka, Open Food Facts, SkanuJemy. */
 const questions = np => [
   ['Alergie', 'Czy ostrzeże przed alergenem?', [['yes', '14 alergenów i własne składniki, osobno dla każdej osoby'], ['yes', 'Wybrane składniki, np. alergeny, gluten, laktoza [1][3]'], ['part', 'Tylko w Premium, np. gluten, laktoza, soja [11]'], ['yes', 'Alerty dla 14 alergenów [10]'], ['yes', '22 diety i wykluczenia [8]']]],
   ['Kilka osób', 'Czy pokaże wynik osobno dla każdej osoby?', [['yes', 'Do 5 osób z jednego skanu'], NONE, NONE, NONE, NONE]],
+  ['Mniej soli lub cukru', 'Czy można ustawić, że chcę mniej soli, cukru albo tłuszczu?', [['yes', 'Tak, osobno dla każdej osoby. Są też gotowe zestawy, np. „Mniej soli”'], ['part', 'Można wykluczyć cukier. Ilość soli i tłuszczu jest w tabeli [3]'], ['part', 'Sól i cukier obniżają ocenę każdemu tak samo, własnego ustawienia brak [6][11]'], ['yes', 'Wybierasz, co jest ważne, np. mało soli, cukru lub tłuszczu [13]'], ['part', 'Jest dieta low carb i wykluczenie cukru, o soli nie znaleźliśmy [8]']]],
   ['Za darmo', 'Czy wszystko jest za darmo?', [['yes', 'Całość, bez limitu skanów'], ['part', 'Darmowa wersja ma limit skanów [2]'], ['part', 'Podstawa tak, Premium 15 USD rocznie [5]'], ['yes', 'Całość, to otwarty projekt [10]'], ['part', 'Większość funkcji płatna, Pro od 59,99 zł [8][9]']]],
   ['Bez reklam', 'Czy jest bez reklam?', [['yes', 'Bez reklam'], ['no', 'Reklamy w darmowej wersji [1][2]'], ['yes', 'Bez reklam [4]'], ['yes', 'Bez reklam [10]'], ['yes', 'Bez reklam [8]']]],
   ['Duża baza', 'Czy ma dużo produktów z polskich sklepów?', [['part', `${np}, a na świecie ponad 3 mln`], ['yes', 'Ponad 300 tys. spożywczych, 1,3 mln w całej bazie [1][3]'], ['unk', '4 mln na świecie, liczby dla Polski nie podaje [4]'], ['part', 'Ta sama baza, z której korzysta Lupka [7]'], ['part', '14,4 tys. z Biedronki, Lidla, Żabki i Auchan [8]']]],
@@ -115,6 +117,7 @@ function appsBody(np) {
   const faq = [
     ['Jaka aplikacja do sprawdzania składu jest darmowa?', 'W całości darmowe i bez reklam są Lupka i Open Food Facts. Yuka ma darmową podstawę, a wyszukiwarka, tryb bez internetu i ostrzeżenia o składnikach są w Premium. Zdrowe Zakupy mają w darmowej wersji reklamy i limit skanów. W SkanuJemy większość funkcji jest płatna.'],
     ['Która aplikacja sprawdzi skład dla kilku osób z różnymi alergiami?', 'Z tej piątki tylko w Lupce znaleźliśmy osobny wynik dla każdej osoby z jednego skanu. Poza tym zestawieniem też są skanery z profilami rodziny. Przy alergii w każdej aplikacji decyduje etykieta na opakowaniu, bo dane w bazach bywają niepełne.'],
+    ['Która aplikacja pomoże jeść mniej soli albo cukru?', 'Własne ustawienie znaleźliśmy w Lupce i w Open Food Facts. W Lupce każda osoba ma swoje, a przy produkcie widać imię i powód, np. „Marek: dużo soli”. Yuka i Zdrowe Zakupy pokazują ilość soli i cukru wszystkim tak samo. Żadna z tych aplikacji nie zastępuje lekarza ani dietetyka.'],
     ['Która aplikacja ma najwięcej polskich produktów?', `Zdrowe Zakupy. W Google Play podają ponad 300 tys. produktów spożywczych, a w App Store 1,3 mln w całej bazie. Lupka i Open Food Facts mają wspólną bazę, w której jest ${np.replace(/^ok\. /, 'około ')}. SkanuJemy podaje 14,4 tys.`],
     ['Czy Yuka działa po polsku?', 'App Store wymienia języki Yuki: angielski, francuski, niemiecki, włoski i hiszpański. Polskiego na tej liście nie ma. Szczegóły są na stronie <a href="/lupka-czy-yuka/">Lupka czy Yuka</a>.'],
     ['Kto przygotował to porównanie?', 'Zespół Lupki, więc nie jesteśmy bezstronni. Dlatego przy innych aplikacjach podajemy źródła i piszemy też, w czym Lupka jest słabsza. „Nie znaleźliśmy w opisie” znaczy tylko tyle, że funkcji nie ma w opisie ani na stronie aplikacji.']
@@ -156,6 +159,7 @@ const YUKA_CSS = CMP_CSS + `
 function yukaBody() {
   const R = [
     ['Wynik dla kilku osób naraz', ['yes', 'Do 5 osób. Przy produkcie widać odpowiedź dla każdej'], ['unk', 'Nie znaleźliśmy profili dla kilku osób']],
+    ['Ustawienie „mniej soli” lub „mniej cukru”', ['yes', 'Osobno dla każdej osoby, także jako gotowe zestawy'], ['no', 'Nie ma go na liście preferencji. Sól i cukier obniżają ocenę każdemu tak samo [1][3]']],
     ['Ocena żywności', ['', '60% Nutri-Score, 30% dodatki, 10% przetworzenie (NOVA)'], ['', '60% wartość odżywcza, 30% dodatki, 10% certyfikat bio [1]']],
     ['Dodatki', ['', 'Obniżają ocenę przy umiarkowanych i dużych zastrzeżeniach. Limit 49 na 100 tylko dla E171 oraz azotynów i azotanów'], ['', 'Każdy dodatek wysokiego ryzyka ogranicza ocenę do 49 na 100 [1]']],
     ['Ostrzeżenia, np. gluten, olej palmowy', ['yes', 'Za darmo'], ['part', 'W Premium [2][3]']],
