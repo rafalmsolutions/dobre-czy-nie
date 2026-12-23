@@ -47,6 +47,7 @@
     lowsodium: { t: 'Sód', ok: 'mało sodu', unk: 'sód?' }, lowcarb: { t: 'Węglowodany', ok: 'mało węglowodanów', unk: 'węglowodany?' }, diabetes: { t: 'Cukrzyca', ok: 'bez uwag przy cukrzycy', unk: 'cukrzyca?' },
     cardio: { t: 'Serce', ok: 'bez uwag dla serca', unk: 'dla serca?' }, mediterranean: { t: 'Śródziemnomorska', ok: 'pasuje do diety', unk: 'dieta?' }, lightdiet: { t: 'Lekkostrawne', ok: 'lekkostrawne', unk: 'lekkostrawne?' }
   };
+  const MEATLESS = { vegetarian: 1, pescetarian: 1 };
   const AVOID = {
     sugar: { t: 'Dodany cukier', ok: 'bez dodanego cukru', words: SUGAR_WORDS, text: true }, kidsugar: { t: 'Cukier', ok: 'niedużo cukru' }, salt: { t: 'Sól', ok: 'niedużo soli' }, satfat: { t: 'Tłuszcz nasycony', ok: 'niedużo tłuszczu nasyconego' },
     palm: { t: 'Olej palmowy', ok: 'bez oleju palmowego', words: ['palmow'], text: true }, hydrogenated: { t: 'Tłuszcz utwardzony', ok: 'bez tłuszczu utwardzonego', text: true }, sweeteners: { t: 'Słodziki', ok: 'bez słodzików' },
@@ -136,6 +137,8 @@
       const o = PROFILE_OPTIONS.diet.find(x => x.key === k), d = DIET[k] || { t: o.label, ok: 'pasuje', unk: low(o.label) + '?' }, l = o.label + (o.approx ? ' (orientacyjnie)' : ''), f = fail(l);
       const w = f && d.words ? foundIn(prod, d.words) : [], kat = f && /^to (.+) \(kategoria/.exec(f.why || '');
       if (f) out.push({ k: 'soft', t: d.t, words: d.words, why: w.length ? (w.length > 1 ? 'są: ' : 'jest ') + and(w) : kat ? 'to ' + kat[1] : f.why || low(d.t), solo: w.length ? and(w) + ', a nie jesz' : f.why || 'nie pasuje' });
+      // 4.4.0: skład ze zdjęcia albo wpisany: baza nie oceniła go pod kątem mięsa, ale sami w nim szukaliśmy. Bez zielonego, bo telefon mógł czegoś nie doczytać.
+      else if (unk(l) && MEATLESS[k] && readable && (prod.source === 'local' || prod.localIngr)) out.push({ k: 'mid', t: d.t, why: 'nie widać mięsa', solo: 'nie widać' });
       else if (unk(l) || (d.text && !readable)) out.push({ k: 'unk', t: d.t, why: d.unk, solo: 'nie wiemy', find: low(d.t) });
       else out.push({ k: 'yes', t: d.t, why: d.ok, solo: d.t === 'Mięso' ? 'nie ma' : d.ok });
     });
@@ -368,6 +371,7 @@
   const large = () => document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
   N.h = { and, low, cap, uniq, few: (l, m) => few(l, m), sym, shape, ic, btn, rbtn, pic, typo, foot2: l => foot2(l), quiet: (n, t) => quiet(n, t), day: t => day(t), BACK, X, GO, EASE, FADE, still, hit, ART, reasons, plusOf, plusLine, sortR, allergyItems, noRules };
 
+  N.put = (...a) => put(...a); N.headOf = (cur, ppl, solo) => headOf(cur, ppl, solo, ''); N.draw = () => draw();
   N.loading = code => {
     put('load|' + code, `${rbtn('leave', 'Zamknij', X, 'on-navy')}${LENS('<i class="n-wait"></i>')}<div class="n-sheet"><h1>Sprawdzam…</h1><p role="status">Kod ${esc(code)}</p></div>`, { navy: true });
     return true;
@@ -483,7 +487,6 @@
     return `<section class="n-card n-scorecard"><h2>Ogólna ocena składu: ${an.score}\u00a0na\u00a0100</h2><table class="n-how">${row('Wartość odżywcza', an.nutriscore ? 'Nutri-Score ' + String(an.nutriscore).toUpperCase() + (an.nutriscoreEstimated ? ', szacunkowy' : '') : 'nie ma w bazie', 'nutrition', 60)}${row('Dodatki', !an.additivesKnown ? 'nie znamy składu' : bad ? bad + ' z zastrzeżeniami' : 'bez zastrzeżeń', 'additives', 30)}${row('Przetworzenie', nv >= 1 && nv <= 4 ? 'NOVA ' + nv + ' z 4' : 'nie ma w bazie', 'processing', 10)}</table>${an.capped ? `<p class="n-strong">Najwyżej 49, bo w składzie jest ${esc(an.capBy.join(', '))}.</p>` : ''}${an.floored ? '<p class="n-strong">Prosty produkt dostaje co najmniej 25.</p>' : ''}<p class="n-how">Każda część ma od 0 do 100 punktów. Porównuj podobne produkty: jogurt z jogurtem, nie z olejem.</p></section>`;
   }
   const needPhoto = (cur, ppl) => ppl.some(x => x.k === 'unk') && !(String(cur.prod.ingredients || '').trim() && ingredientsReadable(cur.prod.ingredients)) && !(cur.snapshot && cur.prod.ingOk);
-  const fileBtn = (label, sec) => `<span class="n-btn n-file${sec ? ' sec' : ''}">${label}<input type="file" id="nShot" accept="image/*" capture="environment" aria-label="${label}"></span>`;
 
   function buttons(cur, ppl, solo, seen) {
     const k = ppl[0].k, need = ppl.some(x => x.asks.length) && seen !== 'now', none = noRules(cur.prod), fresh = none && cur.prod.kind !== 'cosmetic' && A.activeRows().length === 1;
@@ -503,7 +506,7 @@
       return (a ? swapBtn(a.gain) : wait('Szukam lepszego…')) + foot2(btn('take', 'Do koszyka', true));
     }
     if (k === 'unk' && !none) {
-      if (needPhoto(cur, ppl)) { const sec = undo || (ppl[0].al ? '' : btn('take', 'Do koszyka', true)); return sec ? fileBtn('Sfotografuj skład') + foot2(sec) : foot2(fileBtn('Sfotografuj skład')); }
+      if (needPhoto(cur, ppl)) { const sec = undo || (ppl[0].al ? '' : btn('take', 'Do koszyka', true)); return sec ? N.photo.btn('Pokaż skład') + foot2(sec) : foot2(N.photo.btn('Pokaż skład')); }
       if (ppl[0].al) return (undo ? btn('unswap', 'Cofnij zamianę') : '') + foot2(quiet('take', 'Weź mimo to'));
     }
     if (need) return btn('label', 'Sprawdzam etykietę') + foot2(undo || btn('take-home', 'Sprawdzę w domu', true));
@@ -529,7 +532,7 @@
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}${t.list.filter(x => x.size === 'half').length > 3 ? ' crowd' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
       ${N.ours && seen !== 'old' && N.ours.changed(p.code) ? `<button class="n-link" type="button" data-x="ourchg" data-id="${esc(p.code)}">Zmienił się skład. Zobacz, co doszło</button>` : ''}${lessHtml(p)}${A.profile.noScores ? '<p class="n-note">Bez kolorów i słów „dużo” czy „mało”. Ostrzeżenie o alergii zostaje.</p>' : ''}
-      <div class="n-foot">${buttons(cur, list, solo, seen)}</div>`);
+      <div class="n-foot">${N.photo.card(cur)}${buttons(cur, list, solo, seen)}</div>`);
     cur.nPpl = list; cur.nSolo = solo; cur.nTiles = t.list;
     if ((list[0].k === 'no' || wantsBetter(cur, list)) && cur.nAlt === undefined && !cur.nAltBusy) findAlt(cur);
     if (N.afterAnswer) N.afterAnswer(cur);
@@ -743,27 +746,25 @@
       ${validBarcode(code) ? '' : '<p class="n-lead">Cyfry kodu się nie zgadzają, pewnie jedna jest błędna. Zeskanuj jeszcze raz.</p>'}
       <div class="nt nt-ghost"><span class="nt-t"><b>Skład jest na opakowaniu</b><span>Pokaż go nam, a odpowiemy dla ${esc(and(names))}. Zdjęcie zostaje w telefonie.</span></span>${sym('unk')}</div>
       <div class="n-menu"><button type="button" data-n="old"><span><b>Dodaj go do bazy</b><small>dla innych, tylko jeśli chcesz</small></span>${ic(GO)}</button></div>
-      <div class="n-foot">${fileBtn('Zrób zdjęcie składu')}${foot2(btn('type', 'Wpisz skład', true))}</div>`);
+      <div class="n-foot">${N.photo.btn('Pokaż skład')}${foot2(btn('type', 'Wpisz skład', true))}</div>`);
     return true;
   };
 
   /* ---------- Skład ze zdjęcia i wpisany ręcznie ---------- */
-  let form = null; // { code, text, tr: '', al: [], photo, unsure: [], name, kind, msg }
+  let form = null; // { code, text, tr: '', al: [], name, kind, msg }
   const trOf = t => /mo[zż]e zawiera[cć]/i.test(t) ? 'yes' : '';
   const TR_ALLERGENS = ['nuts', 'peanuts', 'milk', 'gluten', 'soy', 'sesame', 'eggs', 'fish', 'celery', 'mustard', 'sulphites', 'lupin', 'crustaceans', 'molluscs'];
   function typing(cur) {
-    if (!form || form.code !== cur.prod.code) form = { code: cur.prod.code, text: cur.prod.ingredients || '', tr: trOf(cur.prod.ingredients || ''), al: [], name: cur.prod.name || '', kind: cur.prod.kind || 'food', unsure: [] };
+    if (!form || form.code !== cur.prod.code) form = { code: cur.prod.code, text: cur.prod.ingredients || '', tr: trOf(cur.prod.ingredients || ''), al: [], name: cur.prod.name || '', kind: cur.prod.kind || 'food' };
     const f = form, inText = trOf(f.text) === 'yes', chip = (n, v, t, on) => `<button class="n-chip" type="button" data-n="${n}" data-id="${v}" aria-pressed="${on}">${t}</button>`, food = f.kind === 'food';
-    put('t|' + f.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>${f.photo ? 'Czy tak jest na etykiecie?' : 'Wpisz skład'}</h1><p>zostaje w telefonie</p></div></div>
-      ${f.photo ? `<img class="n-shot" src="${f.photo}" alt="Twoje zdjęcie składu">` : ''}
-      ${f.unsure.length ? `<p class="n-unsure"><b>Telefon nie jest pewny tych słów:</b> ${f.unsure.map(w => `<mark>${esc(w)}</mark>`).join(' ')} Porównaj je z opakowaniem.</p>` : ''}
-      <label class="n-lab" for="nText">${f.photo ? 'Odczytany skład, możesz poprawić' : 'Skład z opakowania, po przecinku'}</label><textarea class="n-field" id="nText" rows="6" maxlength="5000" placeholder="np. mąka pszenna, cukier, olej rzepakowy">${esc(f.text)}</textarea>
+    put('t|' + f.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Wpisz skład</h1><p>zostaje w telefonie</p></div></div>
+      <label class="n-lab" for="nText">Skład z opakowania, po przecinku</label><textarea class="n-field" id="nText" rows="6" maxlength="5000" placeholder="np. mąka pszenna, cukier, olej rzepakowy">${esc(f.text)}</textarea>
       ${cur.prod.name ? '' : `<label class="n-lab" for="nName">Nazwa, jeśli chcesz</label><input class="n-field" id="nName" maxlength="80" autocomplete="off" value="${esc(f.name)}">`}
       <div class="n-chips" role="group" aria-label="Rodzaj produktu">${chip('kind', 'food', 'Jedzenie', food)}${chip('kind', 'cosmetic', 'Kosmetyk', !food)}</div>
       ${food ? `<div id="nTr">${inText ? '' : `<p class="n-lab">Czy jest napis „może zawierać”?</p><div class="n-chips">${chip('tr', 'yes', 'Jest', f.tr === 'yes')}${chip('tr', 'none', 'Nie ma', f.tr === 'none')}${chip('tr', 'unk', 'Nie widzę', f.tr === 'unk')}</div>
       ${f.tr === 'yes' ? `<p class="n-lab">Co może zawierać?</p><div class="n-chips">${TR_ALLERGENS.map(k => { const o = PROFILE_OPTIONS.allergens.find(x => x.key === k); return chip('tr-al', k, o.label, f.al.includes(k)); }).join('')}</div>` : f.tr === 'unk' ? '<p>Wtedy o śladach powiemy „nie wiemy”.</p>' : ''}`}</div>` : ''}
       <p class="n-msg" id="nMsg" role="alert">${esc(f.msg || '')}</p>
-      <div class="n-foot">${btn('type-ok', f.photo ? 'Zgadza się' : 'Pokaż odpowiedź')}${f.photo ? fileBtn('Zrób jeszcze raz', true) : ''}</div>`);
+      <div class="n-foot">${btn('type-ok', 'Pokaż odpowiedź')}</div>`);
   }
   const grab = () => { if (!form) return; const t = A.$('nText'), n = A.$('nName'); if (t) form.text = t.value; if (n) form.name = n.value; };
   const say = t => { form.msg = t; const m = A.$('nMsg'); if (m) m.textContent = t; };
@@ -776,39 +777,9 @@
       if (f.tr === 'yes') { if (!f.al.length) { say('Zaznacz, co produkt może zawierać.'); return; } text = text.replace(/[.,;\s]+$/, '') + '. Może zawierać: ' + f.al.map(k => low(PROFILE_OPTIONS.allergens.find(x => x.key === k).label)).join(', ') + '.'; }
       seen = f.tr;
     }
-    const via = f.photo ? 'photo' : 'typed'; if (f.photo) URL.revokeObjectURL(f.photo);
-    form = null; A.track('n-sklad-' + via);
+    form = null; A.track('n-sklad-typed');
     history.back();
-    A.saveLocalIng({ code: f.code, kind: f.kind, text, name: f.name.trim().slice(0, 80), via, trSeen: seen });
-  }
-  async function readPhoto(file) {
-    const cur = A.currentProduct(); if (!cur || !cur.prod) return;
-    const url = URL.createObjectURL(file), code = cur.prod.code, here = () => A.currentProduct() === cur && cur.nv === 'r';
-    if (form && form.photo) URL.revokeObjectURL(form.photo);
-    form = { code, text: '', tr: '', al: [], name: cur.prod.name || '', kind: cur.prod.kind || 'food', unsure: [], photo: url };
-    open('r', url, cur.nv === 't' || cur.nv === 'r');
-    const bar = v => { const b = A.$('nBar'); if (b) b.style.width = v + '%'; };
-    try {
-      await A.loadScript([TESSERACT_URL]);
-      const img = await A.downscale(file, 2000);
-      const w = await Tesseract.createWorker(form.kind === 'cosmetic' ? 'eng' : 'pol', 1, { logger: m => { if (m.status === 'recognizing text') bar(Math.round(15 + m.progress * 85)); } });
-      const { data } = await w.recognize(img); await w.terminate();
-      let s = String(data.text || '').replace(/\r/g, '').replace(/-\n/g, '').replace(/\n+/g, ' ').replace(/\s{2,}/g, ' ').trim();
-      const i = fold(s).search(/sklad|ingredients|ingredienti|zutaten/); if (i > 0) s = s.slice(i);
-      if (!here()) return;
-      s = s.replace(/^(sk[łl]ad(niki)?|ingredients)\s*[:.]?\s*/i, '');
-      // Zdjęcie nieczytelne: mało liter albo niska pewność odczytu. Nie zgadujemy, prosimy o nowe.
-      if (s.replace(/[^A-Za-zÀ-ž]/g, '').length < 12 || (data.confidence != null && data.confidence < 45)) { cur.narg = 'bad'; draw(); return; }
-      form.text = s; form.tr = trOf(s);
-      form.unsure = uniq((data.words || []).filter(x => x && x.confidence < 70 && /[A-Za-zÀ-ž]{3}/.test(x.text)).map(x => x.text.replace(/[.,;:()]+$/, ''))).filter(x => s.includes(x)).slice(0, 8);
-      open('t', null, true);
-    } catch (e) { if (here()) { cur.narg = 'fail'; draw(); } }
-  }
-  function reading(cur) {
-    const st = cur.narg === 'bad' || cur.narg === 'fail' ? cur.narg : '';
-    put('r|' + st, `${rbtn('back', 'Wróć', BACK, 'on-navy')}<div class="n-frame">${form && form.photo ? `<img src="${form.photo}" alt="Twoje zdjęcie składu">` : ''}${st ? '' : '<i class="n-scanline"></i>'}</div>
-      <div class="n-sheet"><h1>${st === 'bad' ? 'Nie da się przeczytać' : st ? 'Odczyt nie zadziałał' : 'Czytam skład…'}</h1><p role="status">${st === 'bad' ? 'Za ciemno albo telefon drgnął. Włącz światło i oprzyj opakowanie.' : st ? 'Do pierwszego odczytu potrzebny jest internet. Możesz też wpisać skład ręcznie.' : 'Telefon robi to sam. Zdjęcie nigdzie nie jest wysyłane. Pierwszy raz trwa dłużej.'}</p>
-      ${st ? `<div class="n-foot">${fileBtn('Jeszcze raz')}${btn('type', 'Wpisz skład ręcznie', true)}</div>` : '<div class="n-prog" role="progressbar" aria-label="Czytanie składu"><i id="nBar"></i></div>'}</div>`, { navy: true });
+    A.saveLocalIng({ code: f.code, kind: f.kind, text, name: f.name.trim().slice(0, 80), via: 'typed', trSeen: seen });
   }
 
   /* ---------- Przechodzenie między ekranami odpowiedzi (działa też przycisk „Wstecz” telefonu) ---------- */
@@ -816,7 +787,8 @@
     const cur = A.currentProduct(); if (!cur || !cur.prod || A.current.screen !== 'product') return;
     const v = cur.nv || 'a';
     if (v === 't') return typing(cur);
-    if (v === 'r') return reading(cur);
+    if (v === 'r') return N.photo.view(cur);
+    if (N.photo) N.photo.stop();
     if (cur.missing) return N.missing(cur);
     if (!cur.nPpl || v === 'a') answer(cur);
     ({ w: why, f: full, l: label, m: more, z: alts }[v] || (() => { }))(cur);
@@ -968,7 +940,8 @@
     else if (n === 'score') { open('f'); const c = document.querySelector('.n-scorecard'); if (c) c.scrollIntoView({ block: 'start' }); }
     else if (n === 'more') open('m');
     else if (n === 'label') open('l');
-    else if (n === 'type') { if (form && form.photo) form = null; open('t', null, cur.nv === 'r'); }
+    else if (n === 'type') { open('t', null, cur.nv === 'r'); }
+    else if (n === 'photo') open('r');
     else if (n === 'take') take();
     else if (n === 'take-home') take('W koszyku, etykieta do sprawdzenia.');
     else if (n === 'label-ok') { markSeen(cur, cur.nPpl); A.track('n-etykieta'); take('W koszyku, etykieta sprawdzona.'); }
@@ -1004,7 +977,6 @@
   // Wyjście z odpowiedzi: poprzedni ekran, a po wejściu prosto z linku – Start.
   N.leave = () => { if (N.depth > 0) history.back(); else A.go('#/polki'); };
   N.depth = 0; window.addEventListener('hashchange', () => { N.depth++; });
-  document.addEventListener('change', e => { if (e.target.id === 'nShot') { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) readPhoto(f); } });
   // Gdy w tekście pojawi się „może zawierać”, pytanie o ślady znika (odpowiedź jest w składzie).
   document.addEventListener('input', e => { if (e.target.id === 'nText') { const was = trOf(form.text), now = trOf(e.target.value); form.text = e.target.value; if (was !== now) { const at = e.target.selectionStart; draw(); const t = A.$('nText'); if (t) { t.focus(); try { t.setSelectionRange(at, at); } catch (x) { } } } } });
 

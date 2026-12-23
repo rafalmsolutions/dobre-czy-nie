@@ -997,13 +997,15 @@ const App = {};
   };
   /* Aparat do kodów. Telefony z kilkoma aparatami z tyłu potrafią dać szerokokątny bez autofokusa (ostry tylko na jedną
      odległość). Wybieramy tylny aparat z ciągłym autofokusem i zapamiętujemy go w telefonie (d-cam). */
-  const camVideo = id => ({ video: Object.assign(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }, { width: { ideal: 1920 }, height: { ideal: 1080 } }), audio: false });
+  const camVideo = (id, big) => ({ video: Object.assign(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }, { width: { ideal: big ? 2560 : 1920 }, height: { ideal: big ? 1440 : 1080 } }), audio: false });
   const camCaps = st => { try { const t = st.getVideoTracks()[0]; return t && t.getCapabilities ? t.getCapabilities() : {}; } catch (e) { return {}; } };
   const hasAF = caps => Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous');
-  async function openCamera() {
+  // Ten sam aparat do składu („Pokaż skład”), w większym rozmiarze: małe litery potrzebują więcej punktów.
+  A.cam = { ok: () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia), state: () => cameraState(), open: big => { stopStream(); return openCamera(big); } };
+  async function openCamera(big) {
     const saved = A.store.get('d-cam', '');
-    if (saved) { try { return await navigator.mediaDevices.getUserMedia(camVideo(saved)); } catch (e) { A.store.set('d-cam', ''); } }
-    let st = await navigator.mediaDevices.getUserMedia(camVideo(null));
+    if (saved) { try { return await navigator.mediaDevices.getUserMedia(camVideo(saved, big)); } catch (e) { A.store.set('d-cam', ''); } }
+    let st = await navigator.mediaDevices.getUserMedia(camVideo(null, big));
     const caps = camCaps(st);
     // Brak informacji o ostrości (np. iPhone): zostajemy przy aparacie wybranym przez system.
     if (!Array.isArray(caps.focusMode) || hasAF(caps) || !navigator.mediaDevices.enumerateDevices) { if (caps.deviceId && hasAF(caps)) A.store.set('d-cam', caps.deviceId); return st; }
@@ -1011,14 +1013,14 @@ const App = {};
       const cur = caps.deviceId, devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput' && d.deviceId !== cur && !/front|przed|user|selfie/i.test(d.label));
       for (const d of devs) {
         let alt = null;
-        try { st.getTracks().forEach(t => t.stop()); alt = await navigator.mediaDevices.getUserMedia(camVideo(d.deviceId)); } catch (e) { alt = null; }
+        try { st.getTracks().forEach(t => t.stop()); alt = await navigator.mediaDevices.getUserMedia(camVideo(d.deviceId, big)); } catch (e) { alt = null; }
         if (alt && hasAF(camCaps(alt))) { A.store.set('d-cam', d.deviceId); return alt; }
         if (alt) alt.getTracks().forEach(t => t.stop());
       }
     } catch (e) { }
     // Żaden nie ma autofokusa: wracamy do domyślnego.
     try { st.getTracks().forEach(t => t.stop()); } catch (e) { }
-    return navigator.mediaDevices.getUserMedia(camVideo(null));
+    return navigator.mediaDevices.getUserMedia(camVideo(null, big));
   }
   // Ciągły autofokus, a przy dużym zoomie lekkie przybliżenie: kod da się czytać z dalszej odległości, w zasięgu ostrości.
   async function tuneCamera(track) {

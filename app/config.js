@@ -27,5 +27,5 @@ const CONFIG = {
   // Każdy może wybrać sam: nowy wygląd → Rodzina → Ustawienia → Wygląd, stary → Profil → Ustawienia → Wygląd aplikacji
   // (albo linkiem /app/?wyglad=nowy, /app/?wyglad=stary). Wycofanie nowego dla wszystkich: wpisz tu false i opublikuj.
   newLook: true,
-  appVersion: '4.3.0'
+  appVersion: '4.4.0'
 };

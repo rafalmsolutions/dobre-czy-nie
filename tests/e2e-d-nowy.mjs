@@ -51,7 +51,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   ok((await tiles(p)).join(' | ') === 'no:Kuba orzechy laskowe | warn:Ola dużo cukru | yes:Marek bez mięsa', 'krem: ' + (await tiles(p)).join(' | '));
   ok(/^Zamiennik: Krem słonecznikowy z kakao nie widać orzechów Weź mimo to Skanuj$/.test(await foot(p)), 'zamiennik na przycisku: ' + await foot(p));
   await p.go(K.trace); ok(await h1(p) === 'Ślady orzechów' && /^trace:Kuba mogą być orzechy/.test((await tiles(p))[0]) && await foot(p) === 'Biorę mimo śladów Skanuj', 'ślady: ' + (await tiles(p))[0]);
-  for (const [k, n] of [[K.milk, 'brak składu, w bazie tylko „mleko”'], [K.de, 'skład po niemiecku'], [K.unk, 'brak składu']]) { await p.go(k); const t = await tiles(p); ok(await h1(p) === 'Nie wiemy' && t[0] === 'unk:Kuba orzechy?' && /^Sfotografuj skład/.test(await foot(p)), n + ': nie wiemy: ' + t.join(' | ')); }
+  for (const [k, n] of [[K.milk, 'brak składu, w bazie tylko „mleko”'], [K.de, 'skład po niemiecku'], [K.unk, 'brak składu']]) { await p.go(k); const t = await tiles(p); ok(await h1(p) === 'Nie wiemy' && t[0] === 'unk:Kuba orzechy?' && /^Pokaż skład/.test(await foot(p)), n + ': nie wiemy: ' + t.join(' | ')); }
   await p.go(K.full); const t = await tiles(p);
   ok(await h1(p) === 'Sprawdź etykietę' && await p.evaluate(() => getComputedStyle(document.querySelector('.nt-ask')).backgroundColor) === 'rgb(255, 255, 255)' && t[0] === 'ask:Kuba W składzie z bazy nie ma orzechów. Sprawdź etykietę.' && t[1] === 'yes:Ola i Marek mało cukru, bez mięsa' && !/pasuje|%/i.test(one(await p.innerText('.n'))), 'pełny skład: alergik bez „pasuje”, bez procentów: ' + t.join(' | '));
   ok(await foot(p) === 'Sprawdzam etykietę Sprawdzę w domu Skanuj', 'przyciski: ' + await foot(p));
@@ -162,11 +162,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
   await p.click('[data-n=type]'); await p.fill('#nText', 'płatki owsiane, miód, pestki dyni'); await p.click('[data-n=type-ok]'); ok(/Zaznacz, czy/.test(one(await p.innerText('#nMsg'))), 'bez odpowiedzi o śladach nie idziemy dalej');
   await p.click('[data-n=tr][data-id=yes]'); await p.click('[data-n=type-ok]'); ok(/Zaznacz, co/.test(one(await p.innerText('#nMsg'))), 'trzeba wskazać, co może zawierać'); await p.click('[data-n=tr-al][data-id=nuts]'); await p.click('[data-n=type-ok]'); await p.waitForTimeout(500);
   ok(await h1(p) === 'Ślady orzechów' && /wpisany przez Ciebie/.test(one(await p.innerText('.n-head'))), 'wpisany skład: ' + (await tiles(p)).join(' | '));
-  await p.evaluate(() => { const s = document.createElement('script'); s.textContent = 'window.Tesseract={createWorker:async()=>({recognize:async()=>window.__ocr,terminate:async()=>{}})}'; document.head.appendChild(s); App.loadScript = async () => { }; window.__ocr = { data: { text: 'xx', confidence: 20 } }; });
-  await p.evaluate(c => { location.hash = '#/p/' + c; }, Y); await p.waitForTimeout(1300); await p.setInputFiles('#nShot', { name: 's.png', mimeType: 'image/png', buffer: PNG }); await p.waitForTimeout(600); ok(await h1(p) === 'Nie da się przeczytać', 'nieczytelne zdjęcie: nie zgadujemy');
-  await p.evaluate(() => { window.__ocr = { data: { text: 'SKŁAD: mąka pszenna, woda, smalec 2%, sól.\nMoże zawierać sezam.', confidence: 88, words: [{ text: 'smalec', confidence: 50 }] } }; }); await p.setInputFiles('#nShot', { name: 's.png', mimeType: 'image/png', buffer: PNG }); await p.waitForTimeout(700);
-  ok(await h1(p) === 'Czy tak jest na etykiecie?' && /smalec/.test(one(await p.innerText('.n-unsure'))) && await p.locator('[data-n=tr]').count() === 0, 'odczyt do sprawdzenia, niepewne słowo zaznaczone'); await p.click('[data-n=type-ok]'); await p.waitForTimeout(600);
-  const t = await tiles(p); ok(await h1(p) === 'Marek tego nie je' && t[0] === 'soft:Marek jest smalec' && /Skład z Twojego zdjęcia/.test(one(await p.innerText('.n-head'))) && t.some(x => /^ask:Kuba/.test(x)), 'odpowiedź ze zdjęcia: ' + t.join(' | '));
+  // Skład ze zdjęcia: osobno w e2e-d-zdjecie.mjs.
   ok(!out.length, 'nic nie wysłano na serwer ' + out.join()); ok(p.errs.length === 0, 'brak błędów JS ' + p.errs.join()); await p.context().close(); }
 
 // 6. Mały telefon i bardzo duży tekst: nic nie wystaje w bok.

@@ -18,6 +18,15 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## „Pokaż skład” (23.12.2026, wersja 4.4.0)
+
+- Gdy baza nie zna składu, przycisk **„Pokaż skład”** otwiera aparat w Lupce (`app/ui-nf.js`, `N.photo`, widok `r` w `ui-n.js`). Telefon czyta zdjęcie, zaznacza alergen na etykiecie i zadaje najwyżej jedno pytanie naraz. Tylko nowy wygląd. Bez aparatu zostaje zwykłe zdjęcie (`#nShot`).
+- **Logika odczytu:** `app/label.js` (bez ekranów). Dwa odczyty: zwykły i z wyrównanym światłem; alergen liczy się, gdy widzi go choć jeden. Pewność poniżej 50 w obu = „Nie da się przeczytać”. Słowo podobne do alergenu kogoś z rodziny (`doubts`, np. „GRCYCY”) = pytanie „Czy tu jest napis…”, nawet gdy telefon jest pewny odczytu.
+- **Alergik nigdy nie dostaje zielonego po zdjęciu**, najwyżej „Sprawdź etykietę”. Zasady i wyniki testów: `claude/test-odczytu-skladu-2026-12.md` w projekcie.
+- Przy składzie ze zdjęcia albo wpisanym osoba niejedząca mięsa widzi „nie widać mięsa” (żółte, nie zielone) zamiast „mięso?”.
+- **Nic nie jest wysyłane bez zgody.** „Dodaj skład dla innych” otwiera osobny ekran ze zdjęciem i składem do poprawienia; dopiero „Wyślij” woła `A.sendLabel` (`/image` i `/edit`). Zdjęcie jest przycięte do etykiety i żyje tylko w pamięci, do zamknięcia aplikacji. Nieznanych produktów ta karta nie dotyczy (mają „Dodaj go do bazy”).
+- Testy: `tests/unit-label.cjs`, `tests/e2e-d-zdjecie.mjs [folder na zrzuty]` (udawany aparat i czytnik).
+
 ## „Zdrowie i potrzeby” (23.12.2026, wersja 4.3.0)
 
 - Rodzina → osoba → **„Zdrowie i potrzeby”** (tylko nowy wygląd, `app/ui-nz.js`, `N.needs`). Pięć gotowych zestawów (`NEEDS` w `app/data.js`): zaznaczają „Co jest ważne” (`watch`) i nową listę „Warto wybierać” (`plus`). Pola profilu: `needs`, `plus`, `nw` (co zaznaczył zestaw). Zostają w telefonie.

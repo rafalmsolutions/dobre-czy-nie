@@ -40,6 +40,7 @@ jobs:
           node tests/unit-core.cjs
           node tests/unit-v1.cjs
           node tests/unit-d.cjs
+          node tests/unit-label.cjs
           node tests/worker-test.mjs
           node tests/worker-disc-test.mjs
           node tests/pages-test.cjs

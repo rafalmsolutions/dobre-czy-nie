@@ -140,6 +140,15 @@
     } catch (e) { return { ok: false, text: 'Nie udało się przygotować zdjęcia. Spróbuj jeszcze raz.' }; }
   };
 
+  /* „Dodaj skład dla innych” (4.4.0): zdjęcie i sprawdzony tekst składu, dopiero po zgodzie na osobnym ekranie. */
+  A.sendLabel = async (code, blob, text) => {
+    const up = await A.uploadPhoto(code, 'ingredients', blob); if (!up.ok) return up; URL.revokeObjectURL(up.url);
+    const r = await post('/edit', { code, ingredients_text: text });
+    if (r.ok && (r.saved || []).includes('ingredients')) A.award('ingredients_added', { code });
+    return r.ok || r.error === 'exists' ? { ok: true } : { ok: false, text: 'Zdjęcie jest wysłane, ale skład się nie zapisał. Spróbuj ponownie za chwilę.' };
+  };
+  A.sendLabel.can = () => !!proxy();
+
   /* Uzupełnianie w podanym elemencie. Gdy brakuje i składu, i wartości – jeden ekran z oboma, wypełniony odczytem ze zdjęć;
      człowiek tylko sprawdza i poprawia. opts: { code, name, needIngr, needNut, drink, fresh (świeżo dodany: zdjęcia jeszcze
      się odczytują), photos:{ingredients,nutrition} (Bloby), images:{ingredients,nutrition} (adresy z bazy), onDone, onNext } */
