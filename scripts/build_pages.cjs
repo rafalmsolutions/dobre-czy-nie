@@ -258,56 +258,12 @@ ${cta('Sprawdź, jak to działa na Twoich zakupach.', '/app/', 'Otwórz Lupkę')
 }
 
 /* ---------- 2. Lupka czy Yuka ---------- */
-const YUKA_ASOF = '22.10.2026';
-function yukaPage() {
-  const rows = [
-    ['Wynik dla kilku osób naraz', 'Tak: każdy domownik ma własny profil, a przy produkcie widać wynik każdej osoby i jeden wynik rodziny.', 'Na stronach Yuki nie znaleźliśmy profili dla kilku osób.'],
-    ['Ocena żywności', '60% Nutri-Score, 30% dodatki, 10% przetworzenie (NOVA).', '60% Nutri-Score, 30% dodatki, 10% premia za certyfikat bio [1].'],
-    ['Dodatki', 'Obniżają ocenę tylko przy umiarkowanych i dużych zastrzeżeniach. Limit 49/100 tylko dla E171 i azotynów/azotanów.', 'Dodatek wysokiego ryzyka ogranicza ocenę do 49/100 [1].'],
-    ['Premia za bio', 'Nie.', 'Tak, 10% oceny [1].'],
-    ['Wyszukiwanie po nazwie', 'Za darmo.', 'W wersji Premium [2].'],
-    ['Działanie bez internetu', 'Za darmo.', 'W wersji Premium [2].'],
-    ['Ostrzeżenia o składnikach (np. gluten, olej palmowy)', 'Za darmo: profil „Nie jem” i „Pilnuję”.', 'W wersji Premium [2].'],
-    ['Cena', 'Za darmo, bez reklam. Planowany pakiet Lupka Plus (do 10 zł/mies.) z dodatkami, np. rodzina na kilku telefonach.', 'Podstawa za darmo. Premium: na stronie Yuki 15 USD rocznie, do wyboru trzy progi cenowe z tymi samymi funkcjami [2][3].'],
-    ['Kosmetyki', 'Tak, ocena składu INCI.', 'Tak.'],
-    ['Skąd dane', 'Otwarta baza Open Food Facts; kopia polskich produktów w aplikacji.', 'Własna baza Yuki.'],
-    ['Gdzie działa', 'W przeglądarce telefonu (Android, iPhone); Google Play wkrótce. Po polsku.', 'Aplikacja w App Store i Google Play [4].']
-  ];
-  const body = `
-<p class="small muted">Stan na ${YUKA_ASOF}. Informacje o Yuce pochodzą z jej stron (źródła na dole). Jeśli coś się zmieniło, <a href="mailto:rafalmsolutions@gmail.com?subject=Lupka%20czy%20Yuka">napisz do nas</a>, poprawimy.</p>
-<div class="card"><p style="margin:0"><b>W skrócie.</b> Obie aplikacje skanują kod kreskowy i oceniają skład podobną metodą opartą na Nutri-Score. Lupka sprawdza produkt jednocześnie dla każdej osoby w rodzinie i za darmo daje wyszukiwanie, działanie bez internetu i ostrzeżenia o składnikach. Yuka jest dłużej na rynku i ma natywne aplikacje w sklepach.</p></div>
-<h2>Porównanie</h2>
-<div class="scroll"><table class="tbl vs"><thead><tr><th></th><th>Lupka</th><th>Yuka</th></tr></thead><tbody>
-${rows.map(([a, b, c]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('')}
-</tbody></table></div>
-<h2>Kiedy wybrać Lupkę</h2>
-<ul><li>Robisz zakupy dla kilku osób z różnymi potrzebami, np. dziecko z alergią i ktoś, kto pilnuje cukru.</li>
-<li>Chcesz wyszukiwania i ostrzeżeń o składnikach bez abonamentu.</li>
-<li>Wolisz spokojny ton: „na co dzień” i „od czasu do czasu” zamiast „zły produkt”.</li>
-<li>Kupujesz w Polsce i chcesz porównywać produkty z polskich sklepów.</li></ul>
-<h2>Kiedy Yuka może być lepsza</h2>
-<ul><li>Chcesz aplikacji ze sklepu, sprawdzonej przez miliony osób: w Google Play ma ponad 10 mln pobrań [4].</li>
-<li>Często kupujesz za granicą.</li>
-<li>Zależy Ci na premii za produkty bio w ocenie.</li></ul>
-<h2>Jak liczymy</h2>
-<p>Pełny opis metody Lupki, z progami i przykładami: <a href="/jak-liczymy/">Jak Lupka liczy wynik</a>.</p>
-<h2>Źródła</h2>
-<ol class="src">
-<li><a href="https://help.yuka.io/l/en/article/ijzgfvi1jq">Yuka: How are food products rated?</a></li>
-<li><a href="https://yuka.io/en/premium-member/">Yuka: Premium</a></li>
-<li><a href="https://help.yuka.io/l/en/article/b5wkrfepnp-why-are-there-different-tariffs">Yuka: Why are there different pricing options?</a></li>
-<li><a href="https://play.google.com/store/apps/details?id=io.yuka.android">Yuka w Google Play</a></li>
-</ol>
-<p class="small muted">Yuka jest znakiem towarowym jej właściciela. Lupka nie jest z nią powiązana.</p>
-${cta('Sprawdź swoje zakupy dla całej rodziny. Za darmo, bez konta.', '/app/', 'Otwórz Lupkę')}`;
-  return page({
-    path: '/lupka-czy-yuka/', title: 'Lupka czy Yuka – porównanie skanerów produktów (2026)', h1: 'Lupka czy Yuka?',
-    desc: 'Lupka i Yuka obok siebie: metoda oceny, dodatki, premia za bio, wyszukiwanie, tryb offline, cena i wynik dla całej rodziny. Fakty ze źródłami.',
-    kick: 'PORÓWNANIE', lead: 'Uczciwe porównanie dwóch skanerów składu: co jest takie samo, co różne i kiedy która aplikacja sprawdzi się lepiej.', body,
-    crumbs: [['/', 'Lupka'], ['/lupka-czy-yuka/', 'Lupka czy Yuka']],
-    ld: [ORG, { '@type': 'Article', headline: 'Lupka czy Yuka – porównanie skanerów produktów', inLanguage: 'pl-PL', dateModified: '2026-10-22', author: { '@id': BASE + '/#org' }, publisher: { '@id': BASE + '/#org' }, mainEntityOfPage: BASE + '/lupka-czy-yuka/' }]
-  });
-}
+const yukaPage = () => page({
+  path: '/lupka-czy-yuka/', title: 'Lupka czy Yuka – porównanie skanerów produktów (2026)', css: W.YUKA_CSS, raw: W.yukaBody(),
+  desc: 'Lupka i Yuka obok siebie: ocena, dodatki, premia za bio, wyszukiwanie, tryb bez internetu, cena, język i wynik dla całej rodziny. Fakty ze źródłami.',
+  crumbs: [['/', 'Lupka'], ['/lupka-czy-yuka/', 'Lupka czy Yuka']],
+  ld: [ORG, { '@type': 'Article', headline: 'Lupka czy Yuka – porównanie skanerów produktów', inLanguage: 'pl-PL', dateModified: W.APPS_ISO, author: { '@id': BASE + '/#org' }, publisher: { '@id': BASE + '/#org' }, mainEntityOfPage: BASE + '/lupka-czy-yuka/' }]
+});
 
 /* ---------- 2b. Aplikacje do sprawdzania składu w Polsce ---------- */
 function appsPage() {
@@ -381,7 +337,7 @@ function indexPage(cats) {
 }
 
 /* ---------- Zapis ---------- */
-const urls = [['/', today], ['/jak-liczymy/', today], ['/aplikacje-do-sprawdzania-skladu/', W.APPS_ISO], ['/lupka-czy-yuka/', '2026-10-22'], ['/privacy.html', '2026-10-29'], ['/usun-dane.html', '2026-10-29']];
+const urls = [['/', today], ['/jak-liczymy/', today], ['/aplikacje-do-sprawdzania-skladu/', W.APPS_ISO], ['/lupka-czy-yuka/', W.APPS_ISO], ['/privacy.html', '2026-12-23'], ['/usun-dane.html', '2026-12-23']];
 write('jak-liczymy/index.html', methodPage());
 write('lupka-czy-yuka/index.html', yukaPage());
 write('aplikacje-do-sprawdzania-skladu/index.html', appsPage());

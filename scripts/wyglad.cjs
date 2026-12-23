@@ -146,6 +146,43 @@ ${end('Sprawdź na swoim produkcie. Bez konta i bez instalowania.', 'Skanuj', '/
 <script>${CMP_JS}</script>`;
 }
 
+/* ---------- Lupka czy Yuka ---------- */
+const YSRC = [['Yuka: jak oceniane są produkty', 'https://help.yuka.io/l/en/article/ijzgfvi1jq'], ['Yuka: Premium', 'https://yuka.io/en/premium-member/'], ['Yuka: ostrzeżenia i diety', 'https://help.yuka.io/l/en/article/qzr8gkygvp-food-preferences'], ['Yuka w Google Play', 'https://play.google.com/store/apps/details?id=io.yuka.android&hl=pl&gl=PL'], ['Yuka w App Store', 'https://apps.apple.com/DE/app/id1092799236'], ['Yuka: trzy progi cenowe', 'https://help.yuka.io/l/en/article/b5wkrfepnp-why-are-there-different-tariffs']];
+const YUKA_CSS = CMP_CSS + `
+.vs2{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--m)}.vs2>div{display:flex;flex-direction:column;gap:1.25rem;min-width:0;padding:clamp(1.5rem,2.6vw,2.5rem);border-radius:var(--r);background:var(--card);min-height:min(38rem,calc(100svh - 6rem))}.vs2 h1{font-size:clamp(3rem,6vw,6.5rem);line-height:.98}.vs2 h2{font-size:clamp(1.9rem,2.9vw,2.9rem);line-height:1.04}.vs2 ul{margin-top:auto;padding:0;list-style:none}.vs2 li{padding:.75rem 0;font-size:clamp(1.25rem,1.65vw,1.6rem);font-weight:600;line-height:1.2}.vs2 .l{background:var(--ink);color:#fff}.vs2 .y{background:var(--soft)}.vs2 .who{margin-top:auto}
+@media (min-width:1101px){.tb2 th,.tb2 td{width:37%}.tb2 tbody th{width:26%}}
+@media (max-width:1100px){.vs2{grid-template-columns:1fr 1fr}.vs2>:first-child{grid-column:1/-1;min-height:0}}@media (max-width:900px){.vs2{grid-template-columns:minmax(0,1fr);gap:8px}.vs2>div{min-height:0;padding:1.5rem 1.25rem}.tb2 td{grid-template-columns:4.500rem 1fr}}`.replace('4.500rem', '4.5rem');
+function yukaBody() {
+  const R = [
+    ['Wynik dla kilku osób naraz', ['yes', 'Do 5 osób. Przy produkcie widać odpowiedź dla każdej'], ['unk', 'Nie znaleźliśmy profili dla kilku osób']],
+    ['Ocena żywności', ['', '60% Nutri-Score, 30% dodatki, 10% przetworzenie (NOVA)'], ['', '60% wartość odżywcza, 30% dodatki, 10% certyfikat bio [1]']],
+    ['Dodatki', ['', 'Obniżają ocenę przy umiarkowanych i dużych zastrzeżeniach. Limit 49 na 100 tylko dla E171 oraz azotynów i azotanów'], ['', 'Każdy dodatek wysokiego ryzyka ogranicza ocenę do 49 na 100 [1]']],
+    ['Ostrzeżenia, np. gluten, olej palmowy', ['yes', 'Za darmo'], ['part', 'W Premium [2][3]']],
+    ['Wyszukiwanie po nazwie', ['yes', 'Za darmo'], ['part', 'W Premium [2]']],
+    ['Działanie bez internetu', ['yes', 'Za darmo, produkty zapisane w telefonie'], ['part', 'W Premium [2]']],
+    ['Cena', ['', 'Za darmo, bez reklam. Planujemy płatny dodatek Lupka Plus (do 10 zł miesięcznie), np. rodzina na kilku telefonach'], ['', 'Podstawa za darmo i bez reklam [4]. Premium 15 USD rocznie [2], w sklepie do wyboru trzy progi z tymi samymi funkcjami [6]']],
+    ['Kosmetyki', ['yes', 'Skład INCI'], ['yes', 'Ok. 2 mln kosmetyków w bazie [4]']],
+    ['Po polsku', ['yes', 'Tak'], ['no', 'App Store wymienia angielski, francuski, niemiecki, włoski i hiszpański [5]']],
+    ['Skąd dane', ['', 'Otwarta baza Open Food Facts i jej polska kopia w aplikacji'], ['', 'Własna baza, ok. 4 mln produktów spożywczych [4]']],
+    ['Gdzie działa', ['', 'W przeglądarce telefonu z Androidem i iPhone’a. W Google Play szukamy testerów'], ['', 'Google Play i App Store, ponad 10 mln pobrań w Google Play [4]']]
+  ];
+  const cell = (n, [v, t]) => `<td data-a="${n}"${v ? ` class="v-${v}"` : ''}><div>${v ? `<b>${V[v]}</b>` : ''}<span>${cite(t)}</span></div></td>`;
+  const faq = [
+    ['Czym Lupka różni się od Yuki?', 'Lupka odpowiada osobno każdej osobie w domu, a ostrzeżenia, wyszukiwanie i działanie bez internetu ma za darmo. Yuka ma większą bazę na świecie, aplikacje w sklepach i dolicza punkty za certyfikat bio.'],
+    ['Czy Yuka jest darmowa?', 'Skanowanie i ocena tak. Wyszukiwarka, tryb bez internetu, ostrzeżenia o składnikach i nieograniczona historia są w Premium za 15 USD rocznie.'],
+    ['Dlaczego Lupka nie daje punktów za bio?', 'Certyfikat mówi o sposobie uprawy. Nie zmienia ilości cukru, soli ani tłuszczu, a to je oceniamy. Szczegóły: <a href="/jak-liczymy/">Jak liczymy ocenę</a>.']
+  ];
+  return `<section class="vs2"><div><h1>Lupka czy Yuka?</h1><p class="lead">${nb('Obie skanują kod kreskowy i oceniają skład, a największą część oceny daje wartość odżywcza. Różnią się tym, komu odpowiadają i co jest za darmo.')}</p><p class="who">Stan na ${APPS_ASOF}. ${nb('Porównanie przygotował zespół Lupki.')} <a href="#zrodla">Źródła</a></p></div>
+<div class="l"><h2>Wybierz Lupkę, gdy</h2><ul><li>${nb('kupujesz dla kilku osób z różnymi potrzebami')}</li><li>chcesz ostrzeżeń bez abonamentu</li><li>${nb('chcesz aplikacji i listy zakupów po polsku')}</li><li>${nb('wolisz „od czasu do czasu” niż „zły produkt”')}</li></ul></div>
+<div class="y"><h2>Wybierz Yukę, gdy</h2><ul><li>${nb('chcesz aplikacji ze sklepu, sprawdzonej przez miliony osób')}</li><li>często kupujesz za granicą</li><li>${nb('chcesz, żeby bio podnosiło ocenę')}</li></ul></div></section>
+<section class="sec"><h2>Co je różni</h2><table class="tb tb2"><thead><tr><th scope="col">Cecha</th><th scope="col">Lupka</th><th scope="col">Yuka</th></tr></thead><tbody>${R.map(([q, a, b]) => `<tr><th scope="row">${nb(esc(q))}</th>${cell('Lupka', a)}${cell('Yuka', b)}</tr>`).join('\n')}</tbody></table>
+<p class="tm">Szukasz szerszego zestawienia? Zobacz <a href="/aplikacje-do-sprawdzania-skladu/">porównanie pięciu aplikacji</a>.</p></section>
+<section class="sec faq"><h2>Pytania</h2>${faqHtml(faq)}</section>
+<section class="sec" id="zrodla"><h2 class="sm">Źródła</h2><ol class="srcs">${YSRC.map(([t, u], i) => `<li id="zr${i + 1}"><a href="${esc(u)}">${esc(t)}</a></li>`).join('')}</ol>
+<p class="tm">Coś się zmieniło? <a href="mailto:rafalmsolutions@gmail.com?subject=Lupka%20czy%20Yuka">Napisz do nas</a>, poprawimy. Yuka jest znakiem towarowym jej właściciela. Lupka nie jest z nią powiązana.</p></section>
+${end('Sprawdź na swoim produkcie. Bez konta i bez instalowania.', 'Skanuj', '/app/')}`;
+}
+
 /* ---------- Testy w Google Play ---------- */
 const TEST_CSS = `.end,main .end{--ef:27vw}.t1{display:grid;grid-template-columns:1fr 1fr;gap:var(--m)}.t1>div{border-radius:var(--r);padding:clamp(1.5rem,3.4vw,3.5rem)}.ta{display:flex;flex-direction:column;justify-content:center;gap:1.5rem;background:var(--warn);min-height:min(44rem,calc(100svh - 6rem))}
 h1{font-size:clamp(2.6rem,5.6vw,6rem)}.ta .lead{max-width:32rem}.acts{display:flex;flex-wrap:wrap;gap:.6rem}.note{font-size:1rem}.ios .an,html:not(.ios) .io{display:none}
@@ -183,4 +220,4 @@ function testBody() {
 ${end('Najpierw grupa testerów, potem instalacja.', 'Dołącz', GROUP)}
 <script>${TEST_JS}</script>`;
 }
-module.exports = { esc, nb, shape, faqHtml, end, header, footer, BASE_CSS, BIG_CSS, CMP_CSS, TEST_CSS, appsBody, testBody, APPS_ISO };
+module.exports = { yukaBody, YUKA_CSS, esc, nb, shape, faqHtml, end, header, footer, BASE_CSS, BIG_CSS, CMP_CSS, TEST_CSS, appsBody, testBody, APPS_ISO };

@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(out, f), 'utf8');
 const m = read('jak-liczymy/index.html'), y = read('lupka-czy-yuka/index.html'), k = read('kategorie/jogurty/index.html'), idx = read('kategorie/index.html'), sm = read('sitemap.xml');
 ok(/60% to wartość odżywcza/.test(m) && /Limit 49 pkt/.test(m) && /E250 azotyn sodu/.test(m) && /−15 pkt/.test(m), 'metoda: wagi, limit i kary z kodu aplikacji');
 ok(/<link rel="canonical" href="https:\/\/lupka.app\/jak-liczymy\/">/.test(m) && /"BreadcrumbList"/.test(m), 'metoda: canonical i okruszki');
-ok(/W wersji Premium/.test(y) && /help.yuka.io/.test(y), 'Yuka: porównanie ze źródłami');
+ok(/Premium/.test(y) && /help.yuka.io/.test(y), 'Yuka: porównanie ze źródłami');
 const ap = read('aplikacje-do-sprawdzania-skladu/index.html');
 ok(['Zdrowe Zakupy', 'Yuka', 'Open Food Facts', 'SkanuJemy'].every(n => ap.includes(n)) && /Stan na \d/.test(ap) && /id="zr8"/.test(ap) && /href="#zr2"/.test(ap), 'porównanie aplikacji: 5 aplikacji, data, źródła z odnośnikami');
 const items = (k.match(/<span class="s">/g) || []).length;
