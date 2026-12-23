@@ -74,7 +74,8 @@
     busy = true; A.loadDetails(need.slice(0, 40)).catch(() => false).then(() => { busy = false; if (A.current.screen === 'shelves' && !ui.q && need.some(c => A.detailCached(c))) N.shop(); });
   }
   const itemRow = i => { const p = i.code && N.prodOf(i.code), b = briefOf(i), q = qty(i);
-    return N.row({ id: i.id, key: i.id, x: 'item', prod: p || plain(i), name: i.name, b, sub: i.checked && !['no', 'trace', 'ask', 'unk'].includes(b.k) ? '' : b.t, done: i.checked, label: `${i.name}${q ? ', ' + q : ''}${b.t ? ', ' + b.t : ''}. Zmień`,
+    const own = N.ours.loose(i), ch = own && N.ours.changed(i.code), sub = ch && !['no', 'trace'].includes(b.k) ? 'zmienił się skład, zobacz' : own && !['no', 'trace', 'soft', 'unk'].includes(b.k) && !(b.k === 'ask' && !b.seen) ? N.ours.sub(i.code) : i.checked && !['no', 'trace', 'ask', 'unk'].includes(b.k) ? '' : b.t;
+    return N.row({ id: i.id, key: i.id, x: 'item', prod: p || plain(i), name: i.name, b: ch && !['no', 'trace'].includes(b.k) ? { k: 'warn', t: b.t } : b, sub, done: i.checked, label: `${i.name}${q ? ', ' + q : ''}${sub ? ', ' + sub : ''}. Zmień`,
       right: `${q ? `<span class="nr-q">${esc(q)}</span>` : ''}<button class="nr-ck" type="button" role="checkbox" aria-checked="${!!i.checked}" data-x="check" data-id="${esc(i.id)}" aria-label="${i.checked ? 'W koszyku' : 'Do koszyka'}: ${esc(i.name)}">${ic(CHECK)}</button>` }); };
   N.forWho = () => { if (!A.family.length) return ''; const all = A.familyRows().length, on = A.activeRows(); return `<button class="n-who${on.length < all ? ' cut' : ''}" type="button" data-x="who">${on.length === all ? `Dla ${all} osób` : on.length === 1 ? 'Dla: ' + esc(on[0].id === 'me' ? 'Ciebie' : on[0].name) : `Dla ${on.length} z ${all}`}</button>`; };
   const field = sh => `<form class="n-add" id="addItemForm" novalidate>${ic(PLUS)}<input id="nAdd" type="text" maxlength="80" autocomplete="off" enterkeyhint="done" value="${esc(ui.q)}" placeholder="Dopisz, np. mleko" aria-label="Dopisz do listy ${esc(sh.name)}">${ui.q ? `<button class="n-mic" type="submit">Dopisz</button>` : A.canDictate() ? `<button class="n-mic" type="button" data-x="mic">${ic(MIC)}Mów</button>` : ''}</form>`;
@@ -83,7 +84,7 @@
     if (ui.done) { drawDone(); return; }
     const sh = active(), left = sh.items.filter(i => !i.checked), got = sh.items.filter(i => i.checked).sort((a, b) => (b.checkedAt || 0) - (a.checkedAt || 0));
     if (ui.q) { typing(sh); return; }
-    const quick = A.shelfQuick().slice(0, 8), chips = quick.length ? `<div class="n-quick" role="group" aria-label="Często kupujecie">${quick.map(x => `<button type="button" data-x="qadd" data-id="${esc(x.k)}">${ic(PLUS)}${esc(x.name)}</button>`).join('')}</div>` : '';
+    const quick = A.shelfQuick().slice(0, 8), chips = quick.length ? `<div class="n-quick" role="group" aria-label="Często kupujecie">${quick.map(x => `<button type="button" data-x="qadd" data-id="${esc(x.k)}">${ic(PLUS)}${esc(N.ours.nameOf(x))}</button>`).join('')}</div>` : '';
     if (!sh.items.length) {
       N.screen('scr-shelves', 'shop|' + sh.id, `${head(sh, 'Co kupujemy?')}${field(sh)}${A.canDictate() ? '<p class="n-note">Powiedz całe zdanie: „mleko, chleb i dwa jogurty”.</p>' : '<p class="n-note">Możesz wpisać kilka rzeczy po przecinku.</p>'}
         ${quick.length ? `<h2 class="n-h2">Często kupujecie</h2>${chips}` : ''}
@@ -94,30 +95,38 @@
       ${left.length ? field(sh) : ''}${left.length ? chips : ''}
       ${left.length ? (heads ? g.map(x => `<h2 class="n-dept">${esc(x.label)}</h2><ul class="n-list">${x.items.map(itemRow).join('')}</ul>`).join('') : `<ul class="n-list">${g.flatMap(x => x.items).map(itemRow).join('')}</ul>`) : ''}
       ${got.length ? `<h2 class="n-dept">W koszyku</h2><ul class="n-list in-cart">${got.map(itemRow).join('')}</ul>${labels(got).length ? `<p class="n-note">Do sprawdzenia: ${labels(got).length} ${plural(labels(got).length, 'etykieta', 'etykiety', 'etykiet')}.</p>` : ''}${btn('', left.length ? 'Zakończ zakupy' : 'Zakończ zakupy', left.length > 0, ' data-x="finish"')}` : ''}`);
-    fill(sh.items);
+    N.ours.learn(); fill(sh.items); N.ours.fresh();
   };
   const labels = got => got.filter(i => { const b = briefOf(i); return b.k === 'ask' && !b.seen; });
-  const head = (sh, h, sub) => `<header class="n-hd"><button class="n-hdt" type="button" data-x="lists" aria-label="Lista: ${esc(sh.name)}. Zmień listę, wyślij albo usuń"><h1${h.length > 14 ? ' class="long"' : ''}>${esc(h)}${ic(DOWN)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</button>${N.forWho()}</header>`;
+  const head = (sh, h, sub) => `<header class="n-hd"><button class="n-hdt" type="button" data-x="lists" aria-label="Lista: ${esc(sh.name)}. Zmień listę, wyślij albo usuń"><h1${h.length > 14 || h.split(' ').some(w => w.length > 9) ? ' class="long"' : ''}>${esc(h)}${ic(DOWN)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</button>${N.forWho()}</header>`;
 
   /* Dopisywanie: podpowiedzi od pierwszych liter, najpierw ulubione i częste. */
+  /* Stałe produkty szukamy po nazwie domowej („jogurt”), resztę po nazwie z opakowania. */
+  const sugs = () => { const q = Shelf.parseQty(ui.q), own = N.ours.starts(q.name).filter(f => !active().items.some(i => i.code === f.code && !i.checked)).map(f => ({ k: f.code, code: f.code, name: N.ours.word(f), categories: f.categories, qty: q.qty, unit: q.unit, ours: N.ours.same(N.ours.word(f), q.name) ? 2 : 1 })); return own.concat(A.shelfSug(ui.q).filter(x => !own.some(o => o.k === x.k))).slice(0, 5); };
   function typing(sh) {
-    const s = A.shelfSug(ui.q), q = Shelf.parseQty(ui.q), many = /[,;]/.test(ui.q) ? Shelf.splitSpeech(ui.q) : null;
-    N.screen('scr-shelves', 'shop|' + sh.id, `${head(sh, sh.name)}${field(sh)}<p class="n-err" role="status">${esc(ui.msg)}</p><ul class="n-list">${many ? '' : s.map(x => { const p = x.code && N.prodOf(x.code); return N.row({ id: x.k, key: 's' + x.k, x: 'sug', prod: p || plain(x), name: x.name, b: p ? N.brief(p) : null, sub: p ? null : { fav: 'ulubione', bought: 'już kupowane', added: 'było na liście' }[x.src], right: N.rowBtn('sug', x.k, PLUS, 'Dopisz: ' + x.name) }); }).join('')}
-      <li class="nr nr-new" data-key="new"><button class="nr-main" type="button" data-x="addtext"><span class="nr-pic">${ic(PLUS)}</span><span class="nr-t"><b>${many && many.length > 1 ? `Dopisz ${many.length} ${plural(many.length, 'rzecz', 'rzeczy', 'rzeczy')}` : `Dopisz „${esc(q.name || ui.q)}”`}</b>${many && many.length > 1 ? `<small>${esc(many.map(p => p.name).join(', '))}</small>` : q.qty && (q.qty !== 1 || q.unit !== 'szt') ? `<small>${esc(Shelf.fmtQty(q))}</small>` : ''}</span></button></li></ul>`);
+    const s = sugs(), q = Shelf.parseQty(ui.q), hit = s.some(x => x.ours === 2), many = /[,;]/.test(ui.q) ? Shelf.splitSpeech(ui.q) : null;
+    N.screen('scr-shelves', 'shop|' + sh.id, `${head(sh, sh.name)}${field(sh)}<p class="n-err" role="status">${esc(ui.msg)}</p><ul class="n-list">${many ? '' : s.map(x => { const p = x.code && N.prodOf(x.code); return N.row({ id: x.k, key: 's' + x.k, x: 'sug', prod: p || plain(x), name: N.ours.nameOf(x), b: p ? N.brief(p) : null, sub: x.ours ? N.ours.sub(x.code) : p ? null : { fav: 'kupowane stale', bought: 'już kupowane', added: 'było na liście' }[x.src], right: N.rowBtn('sug', x.k, PLUS, 'Dopisz: ' + x.name) }); }).join('')}
+      <li class="nr nr-new" data-key="new"><button class="nr-main" type="button" data-x="addtext"><span class="nr-pic">${ic(PLUS)}</span><span class="nr-t"><b>${many && many.length > 1 ? `Dopisz ${many.length} ${plural(many.length, 'rzecz', 'rzeczy', 'rzeczy')}` : `Dopisz ${hit ? 'samo ' : ''}„${esc(q.name || ui.q)}”`}</b>${many && many.length > 1 ? `<small>${esc(many.map(p => p.name).join(', '))}</small>` : hit ? '<small>dowolny produkt</small>' : q.qty && (q.qty !== 1 || q.unit !== 'szt') ? `<small>${esc(Shelf.fmtQty(q))}</small>` : ''}</span></button></li></ul>`);
   }
   document.addEventListener('input', e => { if (e.target.id !== 'nAdd') return; ui.q = e.target.value; ui.msg = ''; if (!ui.q.trim()) ui.q = ''; N.shop(); const f = A.$('nAdd'); if (f && document.activeElement !== f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } });
   const sub0 = A.shelfSubmit; A.shelfSubmit = form => { if (form.id === 'addItemForm' && A.$('nAdd')) { addText(A.$('nAdd').value); return; } sub0(form); };
-  function addText(v) {
+  /* „jogurt” → stały produkt o tej nazwie; bez niego albo przy „samo” – zwykła rzecz bez kodu. */
+  const addOne = (text, any) => {
+    const q = Shelf.parseQty(text), f = any ? null : N.ours.match(q.name)[0], sh = active(); if (!f) return Shelf.addItem(A.shelves, sh.id, { name: text });
+    const twin = sh.items.find(i => !i.code && !i.checked && N.ours.same(i.name, q.name)); if (twin) return { error: 'duplicate', item: twin };
+    return Shelf.addItem(A.shelves, sh.id, { name: N.ours.word(f), code: f.code, categories: f.categories, qty: q.qty || 1, unit: q.unit || 'szt' });
+  };
+  function addText(v, any) {
     v = String(v || '').trim(); if (!v) return;
     const parts = /[,;]/.test(v) ? Shelf.splitSpeech(v) : [{ text: v }], added = [], dup = []; let full = false;
-    parts.forEach(p => { const r = Shelf.addItem(A.shelves, active().id, { name: p.text }); if (r.error === 'duplicate') dup.push(r.item.name); else if (r.error === 'full') full = true; else if (commit(r)) added.push(r.item); });
+    parts.forEach(p => { const r = addOne(p.text, any); if (r.error === 'duplicate') dup.push(r.item.name); else if (r.error === 'full') full = true; else if (commit(r)) added.push(r.item); });
     if (!added.length) { ui.msg = full ? 'Ta lista jest pełna (200 rzeczy).' : dup.length ? `„${dup[0]}” już jest na liście.` : 'Wpisz nazwę.'; ui.q = v; N.shop(); return; }
     ui.q = ''; ui.msg = ''; N.flipRows(N.shop); const f = A.$('nAdd'); if (f) f.focus({ preventScroll: true }); A.announce('Dopisano: ' + added.map(i => i.name).join(', '));
     if (dup.length) A.toast('Już na liście: ' + dup.join(', '));
   }
-  act.addtext = () => addText(ui.q);
-  const addKnown = x => { const r = Shelf.addItem(A.shelves, active().id, { name: x.name, code: x.code || undefined, pct: x.pct, categories: x.categories, qty: x.qty || 1, unit: x.unit || 'szt' }); if (r.error) { A.toast(r.error === 'duplicate' ? 'To już jest na liście.' : 'Ta lista jest pełna.'); return; } commit(r); ui.q = ''; N.flipRows(N.shop); A.announce('Dopisano: ' + x.name); };
-  act.sug = id => { const x = A.shelfSug(ui.q).find(s => s.k === id); if (x) { addKnown(x); const f = A.$('nAdd'); if (f) f.focus({ preventScroll: true }); } };
+  act.addtext = () => addText(ui.q, true);
+  const addKnown = x => { const r = Shelf.addItem(A.shelves, active().id, { name: N.ours.nameOf(x), code: x.code || undefined, pct: x.pct, categories: x.categories, qty: x.qty || 1, unit: x.unit || 'szt' }); if (r.error) { A.toast(r.error === 'duplicate' ? 'To już jest na liście.' : 'Ta lista jest pełna.'); return; } commit(r); ui.q = ''; N.flipRows(N.shop); A.announce('Dopisano: ' + N.ours.nameOf(x)); };
+  act.sug = id => { const x = sugs().find(s => s.k === id); if (x) { addKnown(x); const f = A.$('nAdd'); if (f) f.focus({ preventScroll: true }); } };
   act.qadd = id => { const x = A.shelfQuick().find(s => s.k === id); if (x) addKnown({ ...x, qty: 1, unit: 'szt' }); };
 
   /* Odhaczenie: znak od razu, wiersz zjeżdża do koszyka chwilę później. */
@@ -132,20 +141,21 @@
   let sel = null, gone = null;
   const it = () => active().items.find(i => i.id === sel);
   act.item = id => { sel = id; drawItem(true); };
+  act.anyone = () => { const i = it(); if (!i) return; commit(Shelf.uncode(A.shelves, active().id, i.id)); N.sheetEnd(() => A.toast(`Na liście zostaje samo: ${i.name}`)); };
   function drawItem(first) {
-    const i = it(); if (!i) { N.sheetEnd(); return; } const p = i.code && N.prodOf(i.code), b = p ? N.brief(p) : null, fav = A.isFavItem(i);
-    N.sheet(`${N.sheetTop(i.name)}
+    const i = it(); if (!i) { N.sheetEnd(); return; } const p = i.code && N.prodOf(i.code), b = p ? N.brief(p) : null, fav = A.isFavItem(i), own = N.ours.loose(i), ch = i.code && N.ours.changed(i.code);
+    N.sheet(`${N.sheetTop(i.name, own ? N.ours.sub(i.code) : '')}
       <div class="n-step"><button class="n-round" type="button" data-x="less" aria-label="Mniej">${ic(MINUS)}</button><b role="status">${esc(i.unit === 'szt' ? String(i.qty).replace('.', ',') + '\u00a0szt.' : Shelf.fmtQty(i))}</b><button class="n-round" type="button" data-x="plus" aria-label="Więcej">${ic(PLUS)}</button></div>
       <div class="n-seg" role="group" aria-label="Jednostka">${['szt', 'kg', 'g', 'l'].map(u => `<button type="button" data-x="unit" data-id="${u}" aria-pressed="${i.unit === u}">${u === 'szt' ? 'szt.' : u}</button>`).join('')}</div>
-      ${i.code ? `<ul class="n-list">${N.row({ id: i.code, x: 'open', prod: p || plain(i), name: b ? cap(b.t || 'bez uwag') : 'Zobacz produkt', b, sub: b ? 'zobacz całą odpowiedź' : '', right: `<span class="nr-go">${ic(GO)}</span>` })}</ul>` : `<label class="n-lab" for="nName">Nazwa</label><input class="n-field" id="nName" maxlength="60" autocomplete="off" value="${esc(i.name)}">`}
-      <div class="n-two">${btn('', fav ? 'W ulubionych' : 'Do ulubionych', true, ` data-x="favitem" aria-pressed="${fav}"`)}${btn('', 'Usuń z listy', true, ' data-x="rmitem"')}</div>${btn('', b && b.k === 'no' ? 'Zobacz zamiennik' : 'Gotowe', false, b && b.k === 'no' ? ` data-x="open" data-id="${esc(i.code)}"` : ' data-x="shut"')}`, { label: i.name, onShut: first ? () => { sel = null; N.flipRows(N.shop); } : undefined });
+      ${i.code ? `<ul class="n-list">${N.row({ id: i.code, x: 'open', prod: p || plain(i), name: b ? cap(b.t || 'bez uwag') : 'Zobacz produkt', b, sub: b ? 'zobacz całą odpowiedź' : '', right: `<span class="nr-go">${ic(GO)}</span>` })}</ul>${ch ? `<div class="n-menu"><button type="button" data-x="ourchg" data-id="${esc(i.code)}"><span><b>Zmienił się skład</b><small>zobacz, co doszło, a co zniknęło</small></span>${ic(GO)}</button></div>` : ''}` : `<label class="n-lab" for="nName">Nazwa</label><input class="n-field" id="nName" maxlength="60" autocomplete="off" value="${esc(i.name)}">`}
+      <div class="n-two">${btn('', fav ? 'W stałych' : A.family.length ? 'Kupujemy stale' : 'Kupuję stale', true, ` data-x="favitem" aria-pressed="${fav}"`)}${btn('', 'Usuń z listy', true, ' data-x="rmitem"')}</div>${own ? `<button class="n-link" type="button" data-x="anyone">Tym razem inny produkt</button>` : ''}${btn('', b && b.k === 'no' ? 'Zobacz zamiennik' : 'Gotowe', false, b && b.k === 'no' ? ` data-x="open" data-id="${esc(i.code)}"` : ' data-x="shut"')}`, { label: i.name, onShut: first ? () => { sel = null; N.flipRows(N.shop); } : undefined });
   }
   const setQ = (q, u) => { const i = it(); if (!i) return; commit(Shelf.setQty(A.shelves, active().id, i.id, q, u)); drawItem(); };
   const stepOf = u => u === 'g' || u === 'ml' ? 100 : u === 'kg' || u === 'l' ? 0.5 : 1;
   act.less = () => { const i = it(); if (i) setQ(Math.max(stepOf(i.unit), Math.round((i.qty - stepOf(i.unit)) * 1000) / 1000), i.unit); };
   act.plus = () => { const i = it(); if (i) setQ(Math.round((i.qty + stepOf(i.unit)) * 1000) / 1000, i.unit); };
   act.unit = u => { const i = it(); if (!i || i.unit === u) return; const f = { kg: 1000, g: 1, l: 1 }; setQ(i.unit === 'kg' && u === 'g' ? i.qty * 1000 : i.unit === 'g' && u === 'kg' ? i.qty / 1000 : u === 'g' ? 100 : 1, u); };
-  act.favitem = () => { const i = it(); if (i) { A.toggleFavItem(i); drawItem(); } };
+  act.favitem = () => { const i = it(), p = i && i.code && N.prodOf(i.code); if (!i) return; if (p && !A.isFavItem(i)) { N.askOurs(p); return; } A.toggleFavItem(i); drawItem(); };
   act.rmitem = () => { const i = it(); if (!i) return; gone = JSON.stringify(A.shelves); commit(Shelf.removeItem(A.shelves, active().id, i.id)); N.sheetEnd(() => A.toast(`Usunięto: ${i.name}`, '<button class="toast-btn" type="button" data-x="undorm">Cofnij</button>', 6000)); };
   act.undorm = () => { if (!gone) return; A.shelves = Shelf.load(JSON.parse(gone)); gone = null; A.saveShelves(); A.$('toast').hidden = true; N.flipRows(N.shop); };
   act.open = code => N.sheetEnd(() => A.go('#/p/' + code));
@@ -203,7 +213,7 @@
   N.dictState = (on, err) => { if (!heard) return; heard.on = !!on; if (err) heard.err = err; if (!on) heard.live = ''; drawMic(); };
   act.unhear = k => { heard.items.splice(+k, 1); drawMic(); };
   act.mic2 = () => { heard = { on: true, items: heard ? heard.items : [], live: '', err: '' }; drawMic(); A.dictate(); };
-  act.hearok = () => { const l = heard.items.slice(); N.sheetEnd(() => { const dup = []; let n = 0; l.forEach(p => { const r = Shelf.addItem(A.shelves, active().id, { name: p.text }); if (r.error === 'duplicate') dup.push(r.item.name); else if (commit(r)) n++; }); N.flipRows(N.shop); A.toast(n ? `Dopisano: ${n} ${plural(n, 'rzecz', 'rzeczy', 'rzeczy')}${dup.length ? '. Już było: ' + dup.join(', ') : ''}` : 'To już jest na liście.'); }); };
+  act.hearok = () => { const l = heard.items.slice(); N.sheetEnd(() => { const dup = []; let n = 0; l.forEach(p => { const r = addOne(p.text); if (r.error === 'duplicate') dup.push(r.item.name); else if (commit(r)) n++; }); N.flipRows(N.shop); A.toast(n ? `Dopisano: ${n} ${plural(n, 'rzecz', 'rzeczy', 'rzeczy')}${dup.length ? '. Już było: ' + dup.join(', ') : ''}` : 'To już jest na liście.'); }); };
 
   /* ---------- Koniec zakupów ----------
      Obrazek układamy z działów tego, co było w koszyku. Zostaje w telefonie (d-obrazki), nie ma serii ani utraty. */
@@ -211,20 +221,24 @@
   N.picture = o => `<div class="n-art" style="--a:${PAL[o.c % PAL.length][0]};--b:${PAL[o.c % PAL.length][1]}" role="img" aria-label="Obrazek z zakupów"><i></i>${(o.i || []).slice(0, 3).map((f, k) => `<img class="p${k}" src="img/n/${esc(f)}.webp" alt="">`).join('')}</div>`;
   act.finish = () => {
     const sh = active(), got = sh.items.filter(i => i.checked); if (!got.length) return;
-    const before = JSON.stringify(A.shelves), off = A.shopOff.slice(), chk = labels(got).map(i => ({ code: i.code, name: i.name })), pics = A.store.get('d-obrazki', []) || [];
+    const before = JSON.stringify(A.shelves), off = A.shopOff.slice(), chk = labels(got).map(i => ({ code: i.code, name: i.name })), ours = N.oursAsk(got), pics = A.store.get('d-obrazki', []) || [];
     const art = uniq(got.map(i => N.h.ART[A.prodCatKey(N.prodOf(i.code) || plain(i))]).filter(Boolean)); while (art.length < 3) art.push(['koszyk', 'owoce', 'pieczywo'].find(x => !art.includes(x)));
     const o = { at: Date.now(), c: pics.length, i: art.slice(0, 3), n: got.length }, show = A.settings.pics !== false;
     commit(Shelf.clearChecked(A.shelves, sh.id)); A.shopAll(); if (show) A.store.set('d-obrazki', [o].concat(pics).slice(0, 60)); A.track('n-koniec');
-    ui.done = { o, show, n: got.length, chk, left: sh.items.length - got.length, undo: { before, off, pics } };
-    if (!show && !chk.length) { const u = ui.done; ui.done = null; ui.last = u; N.shop(); A.toast('Zakupy zrobione.', '<button class="toast-btn" type="button" data-x="unfinish">Cofnij</button>', 7000); return; }
+    ui.done = { o, show, n: got.length, chk, ours, left: sh.items.length - got.length, undo: { before, off, pics } };
+    if (!show && !chk.length && !ours.length) { const u = ui.done; ui.done = null; ui.last = u; N.shop(); A.toast('Zakupy zrobione.', '<button class="toast-btn" type="button" data-x="unfinish">Cofnij</button>', 7000); return; }
     window.scrollTo({ top: 0 }); N.shop();
   };
   function drawDone() {
-    const d = ui.done, el = N.screen('scr-shelves', 'done', `<h1 class="n-big">Zakupy zrobione</h1>${d.show ? N.picture(d.o) : ''}
+    const d = ui.done, on = d.ours.filter(x => x.on).length, el = N.screen('scr-shelves', 'done', `<h1 class="n-big">Zakupy zrobione</h1>${d.show ? N.picture(d.o) : ''}
       ${d.chk.length ? `<section class="n-card"><h2>Sprawdź w domu ${d.chk.length === 1 ? 'etykietę' : 'etykiety'}</h2><div class="n-links">${d.chk.map(x => `<button type="button" data-x="open" data-id="${esc(x.code)}">${esc(x.name)}${ic(GO)}</button>`).join('')}</div></section>` : `<p class="n-lead">W koszyku: ${d.n} ${plural(d.n, 'rzecz', 'rzeczy', 'rzeczy')}.${d.left ? ` Na liście zostało ${d.left}.` : ''}</p>`}
-      <div class="n-foot">${btn('', 'Gotowe', false, ' data-x="doneok"')}${btn('', 'Cofnij', true, ' data-x="unfinish"')}</div>`, { nav: false, cls: 'n-donev' });
+      ${d.ours.length ? `<h2 class="n-h2">${A.family.length ? 'Kupujecie' : 'Kupujesz'} to stale?</h2><p class="n-note">Następnym razem wystarczy dopisać samą nazwę.</p><div class="n-menu">${d.ours.map(x => `<button type="button" role="switch" aria-checked="${x.on}" data-x="oursw" data-id="${esc(x.code)}"><span><b>${esc(x.w)}</b><small>${esc(x.s)}</small></span><i class="n-sw"></i></button>`).join('')}</div>` : ''}
+      <div class="n-foot">${d.ours.length ? btn('', on ? 'Zapamiętaj ' + on : 'Gotowe', false, ' data-x="doneours"') + (on ? btn('', 'Nie teraz', true, ' data-x="donenot"') : '') : btn('', 'Gotowe', false, ' data-x="doneok"')}${d.ours.length ? '<button class="n-link" type="button" data-x="unfinish">Cofnij koniec zakupów</button>' : btn('', 'Cofnij', true, ' data-x="unfinish"')}</div>`, { nav: false, cls: 'n-donev' + (d.ours.length ? ' low' : '') });
     const a = el.querySelector('.n-art'); if (a) a.classList.add('go');
   }
+  act.oursw = id => { const x = ui.done && ui.done.ours.find(y => y.code === id); if (x) { x.on = !x.on; drawDone(); } };
+  act.doneours = () => { const l = ui.done.ours, n = N.oursAnswer(l); act.doneok(); if (n) A.toast(n === 1 ? 'Zapamiętane: ' + l.find(x => x.on).w : `Zapamiętane: ${n} ${plural(n, 'produkt', 'produkty', 'produktów')}`, '<a href="#/historia/stale">Zobacz</a>', 5000); };
+  act.donenot = () => { N.oursAnswer(ui.done.ours.map(x => ({ ...x, on: false }))); act.doneok(); };
   act.doneok = () => { ui.done = null; window.scrollTo({ top: 0 }); N.shop(); };
   act.unfinish = () => { const d = ui.done || ui.last; if (!d) return; A.shelves = Shelf.load(JSON.parse(d.undo.before)); A.saveShelves(); d.undo.off.forEach(id => A.setShopOn(id, false)); A.store.set('d-obrazki', d.undo.pics); ui.done = ui.last = null; A.$('toast').hidden = true; N.shop(); };
 

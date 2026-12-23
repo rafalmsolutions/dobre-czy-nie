@@ -524,10 +524,11 @@
       <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : N.nm(p.name) || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}${t.list.filter(x => x.size === 'half').length > 3 ? ' crowd' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
-      ${lessHtml(p)}${A.profile.noScores ? '<p class="n-note">Bez kolorów i słów „dużo” czy „mało”. Ostrzeżenie o alergii zostaje.</p>' : ''}
+      ${N.ours && seen !== 'old' && N.ours.changed(p.code) ? `<button class="n-link" type="button" data-x="ourchg" data-id="${esc(p.code)}">Zmienił się skład. Zobacz, co doszło</button>` : ''}${lessHtml(p)}${A.profile.noScores ? '<p class="n-note">Bez kolorów i słów „dużo” czy „mało”. Ostrzeżenie o alergii zostaje.</p>' : ''}
       <div class="n-foot">${buttons(cur, list, solo, seen)}</div>`);
     cur.nPpl = list; cur.nSolo = solo; cur.nTiles = t.list;
     if ((list[0].k === 'no' || wantsBetter(cur, list)) && cur.nAlt === undefined && !cur.nAltBusy) findAlt(cur);
+    if (N.afterAnswer) N.afterAnswer(cur);
     if (cur.nBuzz) { cur.nBuzz = false; try { if (navigator.vibrate && A.settings.sound !== false) navigator.vibrate({ no: [70, 50, 70, 50, 140], trace: [60, 60, 60], unk: [60, 60, 60], warn: [40, 60, 40], soft: [40, 60, 40] }[list[0].k] || 30); } catch (e) { } }
   }
   /* 3.0.38: lepszy produkt także bez alergii: gdy czegoś jest dużo albo ocena składu jest poniżej 50. */
@@ -584,7 +585,7 @@
   /* Czym inny produkt różni się od pokazanego: krótkie określenia, najważniejsze pierwsze. */
   function traits(cur, x, m) {
     const p = cur.prod, nar = cur.nNar, a = x.nutriments || {}, b = m.nutriments || {}, less = (k, min) => a[k] != null && b[k] != null && b[k] - a[k] >= min && a[k] <= b[k] * 0.75, k = known(x), s = A.inMyStore(x), g = analyze(x).score - analyze(m).score;
-    const t = [k === 'fav' && 'z ulubionych', k === 'bought' && 'już kupowane', s && !A.inMyStore(m) && 'jest w: ' + A.storeLabel(s), alike(p, x, nar) && !alike(p, m, nar) && 'bardziej podobne'];
+    const t = [k === 'fav' && 'kupowane stale', k === 'bought' && 'już kupowane', s && !A.inMyStore(m) && 'jest w: ' + A.storeLabel(s), alike(p, x, nar) && !alike(p, m, nar) && 'bardziej podobne'];
     if (!A.profile.noScores) t.push(less('sugars', 2) && 'mniej cukru', less('sat', 1) && 'mniej tłuszczu', less('salt', 0.2) && 'mniej soli', g >= 10 && 'wyższa ocena składu', g <= -10 && 'niższa ocena składu');
     return t.filter(Boolean).concat(A.profile.noScores ? 'ta sama kategoria' : 'podobny skład');
   }
@@ -595,7 +596,7 @@
       cur.nOrd = [m].concat(two, rest.filter(a => !two.includes(a)));
     }
     const l = cur.nOrd, a = l[0], x = a.pr, { pros, cons } = diff(p, cur.an, x, analyze(x)), k = known(x), st = A.inMyStore(x), li = (s, t) => `<li>${sym(s)}<span>${esc(t)}</span></li>`, up = s => s[0].toUpperCase() + s.slice(1);
-    const why = [cur.nPpl[0].k === 'no' ? up(altWhy(cur)) : '', k ? (k === 'fav' ? 'Masz w ulubionych' : 'Już to kupowane') : st ? 'Jest w: ' + A.storeLabel(st) : alike(p, x, cur.nNar) ? 'Podobny rodzaj' : '', pros.length ? up(short(pros)) : ''].filter(Boolean);
+    const why = [cur.nPpl[0].k === 'no' ? up(altWhy(cur)) : '', k ? (k === 'fav' ? 'Kupowane stale' : 'Już to kupowane') : st ? 'Jest w: ' + A.storeLabel(st) : alike(p, x, cur.nNar) ? 'Podobny rodzaj' : '', pros.length ? up(short(pros)) : ''].filter(Boolean);
     const others = l.slice(1, cur.nMore ? 99 : 3), left = l.length - 1 - others.length, used = new Set(), tag = o => { const ts = traits(cur, o.pr, x), t = ts.find(y => !used.has(y)) || ts[0]; used.add(t); return t; }; // dwa produkty obok siebie: dwa różne powody
     put('z|' + p.code + x.code, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>${a === cur.nAlts[0] ? 'Nasz wybór' : 'Twój wybór'}</h1><p>zamiast: ${esc(p.name || 'ten produkt')}</p></div></div>
       <section class="n-card n-pick">${pic(x)}<h2>${esc(x.name)}</h2><p>${esc([x.brand, x.quantity].filter(Boolean).join(', '))}</p>
@@ -705,7 +706,7 @@
     put('m|' + p.code, `<div class="n-top">${rbtn('back', 'Wróć', BACK)}<div><h1>Więcej</h1><p>${esc(N.nm(p.name) || 'Produkt')}</p></div></div><div class="n-menu">
       ${row('data-n="full"', 'Pełny skład i wartości')}
       ${Shelf.hasCode(A.shelves, p.code) ? '' : row('data-n="add"', 'Dopisz do listy', 'kupisz później')}
-      ${food ? row(`data-n="fav" aria-pressed="${!!on}"`, on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych') : ''}
+      ${food ? row(`data-n="fav" aria-pressed="${!!on}"`, on ? 'Usuń ze stałych' : A.family.length ? 'Kupujemy to stale' : 'Kupuję to stale', on ? '' : 'poznamy po nazwie i damy znać o zmianie') : ''}
       ${row('data-n="type"', 'Wpisz skład z opakowania', 'zostaje w Twoim telefonie')}
       ${cur.local || p.localIngr ? row('data-act="local-clear"', 'Usuń mój skład', 'wrócą dane z bazy') : ''}
       ${row('data-act="share"', 'Udostępnij')}${row('data-act="report"', 'Zgłoś błąd')}
@@ -876,13 +877,14 @@
   };
 
   /* ---------- Dolne menu: cztery miejsca i „Skanuj” zawsze w prawym dolnym rogu ---------- */
-  const NAVI = [['shelves', '#/polki', 'Zakupy', 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'], ['search', '#/szukaj', 'Szukaj', 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM20 20l-4.600-4.600'], ['history', '#/historia', 'Historia', 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 8v4l3 2'], ['family', '#/rodzina', 'Rodzina', 'M9 11a3.500 3.500 0 1 0 0-7a3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.800 3.500 2.600 3.500 5.500']];
+  const NAVI = [['shelves', '#/polki', 'Zakupy', 'M10 6h10M10 12h10M10 18h10M4 6l1 1 2-2M4 12l1 1 2-2M4 18l1 1 2-2'], ['search', '#/szukaj', 'Szukaj', 'M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM20 20l-4.600-4.600'], ['history', '#/historia', 'Nasze', 'M12 20s-7-4.400-7-10a4 4 0 0 1 7-2.600A4 4 0 0 1 19 10c0 5.600-7 10-7 10z'], ['family', '#/rodzina', 'Rodzina', 'M9 11a3.500 3.500 0 1 0 0-7a3.500 3.500 0 0 0 0 7zM2.500 20c0-4 3-6 6.500-6s6.500 2 6.500 6M16 4.500a3.500 3.500 0 0 1 0 6.500M18 14.500c2.200.800 3.500 2.600 3.500 5.500']];
   const nav = document.createElement('nav'); nav.id = 'nNav'; nav.className = 'n-nav'; nav.setAttribute('aria-label', 'Główne menu');
   nav.innerHTML = `<div class="n-dock"><i class="n-ind" aria-hidden="true"></i>${NAVI.map(([k, h, t, d]) => `<a href="${h}" data-tab="${k}">${ic(d)}<span>${t}</span></a>`).join('')}</div><button class="n-menubtn n-btn sec" type="button" data-n="menu">Menu</button><button class="n-btn n-scan" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg>Skanuj</button>`;
   document.body.append(nav);
   N.paintNav = () => {
     const on = N.TABS[A.current.screen] || '', ind = nav.querySelector('.n-ind'); let i = -1;
     [...nav.querySelectorAll('a')].forEach((a, k) => { const is = a.dataset.tab === on; if (is) { i = k; a.setAttribute('aria-current', 'page'); } else a.removeAttribute('aria-current'); });
+    const own = nav.querySelector('[data-tab=history] span'), t = A.family && A.family.length ? 'Nasze' : 'Moje'; if (own.textContent !== t) own.textContent = t; // jedna osoba: „Moje”
     ind.style.opacity = i < 0 ? 0 : 1; if (i >= 0) ind.style.transform = `translateX(${i * 100}%)`;
   };
   // Klawiatura na ekranie: menu nie zasłania wyników.
@@ -975,7 +977,7 @@
       A.shelves = r.state; A.saveShelves(); A.rememberAdded(p, null); A.track('n-na-liste'); draw(); undoAdd = () => { A.shelves = Shelf.load(JSON.parse(was)); A.saveShelves(); }; A.toast('Na liście: ' + N.nm(p.name), '<button class="toast-btn" type="button" data-n="unadd">Cofnij</button>', 5000);
     }
     else if (n === 'unadd') { if (undoAdd) undoAdd(); undoAdd = null; A.$('toast').hidden = true; draw(); }
-    else if (n === 'fav') { const on = A.toggleFav(cur.prod, cur.pm); A.toast(on ? 'Dodano do ulubionych.' : 'Usunięto z ulubionych.'); draw(); }
+    else if (n === 'fav') { if (A.isFav(cur.prod.code)) N.act.ourdrop(cur.prod.code); else N.askOurs(cur.prod); }
     else if (n === 'cmp') N.compareWith(cur.prod);
     else if (n === 'old' || n === 'fill') { history.pushState({ nv: 'form', c: cur.prod.code }, '', location.href); cur.nForm = true; if (cur.missing) addForm(cur); else fillForm(cur); }
     else if (n === 'alts') { cur.nMore = cur.nWhy = false; cur.nOrd = null; open('z'); }
@@ -1014,7 +1016,7 @@
   /* 4.1.0: kto używał starego wyglądu, raz dowiaduje się o zmianie i od razu może do niego wrócić. */
   if (!saved && !A.store.get('d-look-told', false) && A.store.get('onboarded', false)) addEventListener('load', () => setTimeout(() => {
     if (N.sheetOpen() || !A.$('scanner').hidden || document.querySelector('dialog[open]')) return;
-    N.sheet(`${N.sheetTop('Lupka ma nowy wygląd')}<p class="n-lead">Na dole są Zakupy, Szukaj, Historia i Rodzina, a „Skanuj” jest zawsze po prawej. Twoje osoby, listy i ustawienia zostały.</p><p class="n-note">Karty i punkty są tylko w starym wyglądzie. Zmienisz to w każdej chwili w Rodzina, Ustawienia.</p>${btn('look-ok', 'Dobrze')}${btn('look-old', 'Wolę stary wygląd', true)}`, { label: 'Lupka ma nowy wygląd', onShut: () => A.store.set('d-look-told', true) });
+    N.sheet(`${N.sheetTop('Lupka ma nowy wygląd')}<p class="n-lead">Na dole są Zakupy, Szukaj, ${A.family.length ? 'Nasze' : 'Moje'} i Rodzina, a „Skanuj” jest zawsze po prawej. Twoje osoby, listy i ustawienia zostały.</p><p class="n-note">Karty i punkty są tylko w starym wyglądzie. Zmienisz to w każdej chwili w Rodzina, Ustawienia.</p>${btn('look-ok', 'Dobrze')}${btn('look-old', 'Wolę stary wygląd', true)}`, { label: 'Lupka ma nowy wygląd', onShut: () => A.store.set('d-look-told', true) });
   }, navigator.webdriver ? 300 : 2100));
   dark();
 })();

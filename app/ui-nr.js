@@ -106,7 +106,7 @@
   let msgS = '';
   function stores() {
     const my = A.myStores(), l = uniq(my.concat(STORES.map(s => s.key)));
-    N.screen(V, 'sklepy', `${top('Sklepy', 'produkty z ulubionych są wyżej')}<p class="n-err" role="status">${esc(msgS)}</p><div class="n-menu">${l.map(k => { const on = my.includes(k); return `<button type="button" data-x="store" data-id="${esc(k)}" aria-pressed="${on}" data-key="${esc(k)}"><b>${esc(A.storeLabel(k))}</b><svg class="n-star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg></button>`; }).join('')}</div>
+    N.screen(V, 'sklepy', `${top('Sklepy', 'produkty z tych sklepów są wyżej')}<p class="n-err" role="status">${esc(msgS)}</p><div class="n-menu">${l.map(k => { const on = my.includes(k); return `<button type="button" data-x="store" data-id="${esc(k)}" aria-pressed="${on}" data-key="${esc(k)}"><b>${esc(A.storeLabel(k))}</b><svg class="n-star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="${STAR}"/></svg></button>`; }).join('')}</div>
       <form class="n-inline" id="nStore" novalidate><input class="n-field" id="nStoreI" maxlength="40" autocomplete="off" placeholder="Inny sklep" aria-label="Nazwa sklepu"><button class="n-round" type="submit" aria-label="Dodaj sklep">${ic(PLUS)}</button></form><p class="n-note">Baza rzadko wie, w którym sklepie jest produkt. Brak sklepu nie znaczy, że go tam nie ma.</p>${done()}`, { nav: false });
   }
   act.store = k => { const my = A.myStores(), on = my.includes(k); msgS = !on && my.length >= 8 ? 'Najwyżej 8 sklepów. Odznacz któryś.' : ''; if (!msgS) A.setMyStores(on ? my.filter(x => x !== k) : my.concat(k)); N.flipRows(stores); };
@@ -162,26 +162,29 @@
   let lastArg = null;
 
   /* ---------- Historia ---------- */
-  const H = 'scr-history'; let ed = false, tab = 'ostatnie', rows = [];
+  const H = 'scr-history'; let ed = false, tab = '', rows = []; // tab: stale | ostatnie | pasuja
   const favs = () => (A.store.get('d-fav', []) || []).filter(x => x && x.name);
   const mine = () => A.family.length ? 'nam' : 'mi';
   function list() {
     const hist = (A.store.get('history', []) || []).filter(h => h && h.code), bought = Object.values(A.store.get('d-bought', {}) || {}).filter(x => x && x.code).sort((a, b) => b.at - a.at);
-    const src = tab === 'ulubione' ? favs() : tab === 'pasuja' ? bought.concat(favs().filter(f => f.code), hist) : hist, seen = new Set(), out = [];
+    const src = tab === 'pasuja' ? bought.concat(favs().filter(f => f.code), hist) : hist, seen = new Set(), out = [];
     src.forEach(x => { const k = x.code || 'n:' + fold(x.name); if (seen.has(k)) return; seen.add(k); const p = x.code && N.prodOf(x.code), b = p ? N.brief(p) : null; if (tab === 'pasuja' && (!b || !['ask', 'yes', 'mid'].includes(b.k))) return; out.push({ k, x, p, b }); });
     return out.slice(0, 60);
   }
   let need = '';
   function hist() {
-    rows = list(); const n = rows.length, EMPTY = { ostatnie: ['Nic jeszcze nie sprawdzono', 'Zeskanuj produkt, a zostanie tu na później.'], ulubione: ['Nie ma ulubionych', 'Na liście stuknij produkt i wybierz „Do ulubionych”.'], pasuja: ['Jeszcze nic tu nie ma', 'Pokażemy tu sprawdzone produkty, w których nie widać przeszkód.'] }[tab], can = tab !== 'pasuja' && n;
+    if (!tab) tab = favs().length ? 'stale' : 'ostatnie'; // kto nie ma jeszcze stałych, zaczyna od ostatnich
+    const own = tab === 'stale' ? N.oursList({ ed }) : null; if (own) { rows = []; if (own.n < 1) ed = false; } else rows = list();
+    const n = own ? own.n : rows.length, EMPTY = { ostatnie: ['Nic jeszcze nie sprawdzono', 'Zeskanuj produkt, a zostanie tu na później.'], pasuja: ['Jeszcze nic tu nie ma', 'Pokażemy tu sprawdzone produkty, w których nie widać przeszkód.'] }[tab] || [], can = tab !== 'pasuja' && n;
     if (!can) ed = false;
-    N.screen(H, 'hist', `<header class="n-hd"><div class="n-hdt"><h1>Historia</h1></div>${can ? `<button class="n-pillb" type="button" data-x="hed">${ed ? 'Gotowe' : 'Usuń'}</button>` : ''}</header>
-      <div class="n-seg" role="group" aria-label="Co pokazać">${[['ostatnie', 'Ostatnie'], ['ulubione', 'Ulubione'], ['pasuja', 'Pasują ' + mine()]].map(([k, t]) => `<button type="button" data-x="htab" data-id="${k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>
-      ${n ? `<ul class="n-list">${rows.map(r => { const onl = r.x.code ? Shelf.hasCode(A.shelves, r.x.code) : A.shelves.shelves.some(s => s.items.some(i => !i.checked && fold(i.name) === fold(r.x.name)));
+    N.screen(H, 'hist', `<header class="n-hd"><div class="n-hdt"><h1>${A.family.length ? 'Nasze' : 'Moje'}</h1></div>${can ? `<button class="n-pillb" type="button" data-x="hed">${ed ? 'Gotowe' : 'Usuń'}</button>` : ''}</header>
+      <div class="n-seg" role="group" aria-label="Co pokazać">${[['stale', 'Stałe'], ['ostatnie', 'Ostatnie'], ['pasuja', 'Pasują ' + mine()]].map(([k, t]) => `<button type="button" data-x="htab" data-id="${k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>
+      ${own ? own.html : n ? `<ul class="n-list">${rows.map(r => { const onl = r.x.code ? Shelf.hasCode(A.shelves, r.x.code) : A.shelves.shelves.some(s => s.items.some(i => !i.checked && fold(i.name) === fold(r.x.name)));
         return N.row({ id: r.k, x: r.x.code ? 'hsee' : 'hadd', key: r.k, prod: r.p || { code: r.x.code, name: r.x.name, kind: r.x.kind || 'food', image: r.x.image, categories: r.x.categories && r.x.categories.length ? r.x.categories : [A.guessCategory(r.x.name)].filter(Boolean) }, name: r.x.name, b: r.b, sub: r.b ? null : '', right: ed ? N.rowBtn('hdel', r.k, X, 'Usuń: ' + r.x.name) : N.rowBtn('hadd', r.k, onl ? CHECK : PLUS, onl ? 'Już na liście: ' + r.x.name : 'Na listę: ' + r.x.name, onl ? 'on' : '') }); }).join('')}</ul>`
         : `<section class="n-none2"><h2>${EMPTY[0]}</h2><p>${EMPTY[1]}</p></section>`}
-      ${ed && tab === 'ostatnie' ? (ask === 'hist' ? `<div class="n-ask red"><p><b>Usunąć wszystkie ostatnie?</b> Ulubione i listy zostają bez zmian.</p><div class="n-two">${btn('', 'Zostaw', true, ' data-x="noask"')}${btn('', 'Tak, usuń', false, ' data-x="hall2"')}</div></div>` : btn('', 'Usuń wszystkie ostatnie', true, ' data-x="hall"')) : ''}
+      ${ed && tab === 'ostatnie' ? (ask === 'hist' ? `<div class="n-ask red"><p><b>Usunąć wszystkie ostatnie?</b> Stałe i listy zostają bez zmian.</p><div class="n-two">${btn('', 'Zostaw', true, ' data-x="noask"')}${btn('', 'Tak, usuń', false, ' data-x="hall2"')}</div></div>` : btn('', 'Usuń wszystkie ostatnie', true, ' data-x="hall"')) : ''}
       ${ed ? '' : `<div class="n-grid n-more2"><button type="button" data-x="goto" data-id="#/historia/obrazki"><img src="img/n/koszyk.webp" alt=""><b>Obrazki z zakupów</b></button><button type="button" data-x="goto" data-id="#/uzupelnij"><img src="img/n/dzemy.webp" alt=""><b>Pomóż bazie</b></button></div>`}`);
+    if (own) N.ours.fresh(); // stałe: świeże dane z bazy, żeby zauważyć zmianę składu
     // Brakujące dane dociągamy raz, w tle.
     const miss = rows.filter(r => r.x.code && !r.p && r.x.kind !== 'cosmetic').map(r => r.x.code).slice(0, 40), key = miss.join(); if (miss.length && key !== need && A.loadDetails && navigator.onLine !== false) { need = key; Promise.resolve(A.loadDetails(miss)).then(() => { if (A.current.screen === 'history' && !A.current.arg) hist(); }).catch(() => { }); }
   }
@@ -189,7 +192,7 @@
   act.hall2 = () => { const was = A.store.get('history', []); A.store.set('history', []); ed = false; ask = ''; N.flipRows(hist); back = () => A.store.set('history', was); A.toast('Usunięto ostatnie.', UNDO, 7000); };
   let back = null; const UNDO = '<button class="toast-btn" type="button" data-x="hundo">Cofnij</button>';
   act.hundo = () => { if (back) back(); back = null; A.$('toast').hidden = true; if (A.current.screen === 'history') N.flipRows(hist); };
-  act.hdel = k => { const key = tab === 'ulubione' ? 'd-fav' : 'history', was = A.store.get(key, []), r = rows.find(x => x.k === k); A.store.set(key, was.filter(x => (x.code || 'n:' + fold(x.name)) !== k)); back = () => A.store.set(key, was); N.flipRows(hist); A.toast('Usunięto: ' + (r ? r.x.name : ''), UNDO, 5000); };
+  act.hdel = k => { const key = 'history', was = A.store.get(key, []), r = rows.find(x => x.k === k); A.store.set(key, was.filter(x => (x.code || 'n:' + fold(x.name)) !== k)); back = () => A.store.set(key, was); N.flipRows(hist); A.toast('Usunięto: ' + (r ? r.x.name : ''), UNDO, 5000); };
   act.hsee = k => { A.go('#/p/' + k); };
   act.hadd = k => { const r = rows.find(x => x.k === k); if (!r) return; const was = JSON.stringify(A.shelves), a = Shelf.addItem(A.shelves, A.shelves.active, { name: r.x.name, code: r.x.code || undefined, categories: r.x.categories, qty: 1, unit: 'szt' }); if (a.error) { A.toast(a.error === 'full' ? 'Ta lista jest pełna.' : 'To już jest na liście.', '<a href="#/polki">Zobacz</a>'); return; } A.shelves = a.state; A.saveShelves(); hist(); back = () => { A.shelves = Shelf.load(JSON.parse(was)); A.saveShelves(); }; A.toast('Na liście: ' + r.x.name, UNDO, 5000); };
 
@@ -197,7 +200,7 @@
     const l = (A.store.get('d-obrazki', []) || []).slice(0, 60);
     N.screen(H, 'obr', `${top('Obrazki', l.length ? 'zostają, także po przerwie' : '', '#/historia')}${l.length ? `<div class="n-pics">${l.map(o => `<figure>${N.picture(o)}<figcaption>${esc(new Date(o.at).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' }))}</figcaption></figure>`).join('')}</div>` : `<section class="n-none2">${N.picture({ c: 0, i: ['pieczywo', 'mleko', 'koszyk'] })}<h2>Pierwszy czeka</h2><p>Po „Zakończ zakupy” ułożymy obrazek z tego, co było w koszyku.</p></section>`}`);
   }
-  A.route('history', arg => { if (arg === 'obrazki') { pictures(); return; } if (['ulubione', 'pasuja', 'ostatnie'].includes(arg)) tab = arg; ask = ''; hist(); });
+  A.route('history', arg => { if (arg === 'obrazki') { pictures(); return; } if (/^zmiana\/\d+$/.test(arg || '')) { N.oursChange(arg.slice(7)); return; } if (arg === 'ulubione') arg = 'stale'; if (['stale', 'pasuja', 'ostatnie'].includes(arg)) tab = arg; ask = ''; hist(); });
   window.addEventListener('hashchange', () => { if (!location.hash.startsWith('#/historia')) { ed = false; ask = ''; } });
 
   /* ---------- Pomóż bazie ---------- */

@@ -548,7 +548,7 @@ const App = {};
     else if ((m = h.match(/^#\/szukaj(?:\/(.{1,60}))?$/))) { screen = 'search'; arg = m[1] || null; }
     // 4.0: nowy wygląd ma cztery miejsca (Zakupy, Szukaj, Historia, Rodzina). Stary wygląd tych adresów nie zna i pokazuje Start.
     if (A.N && A.N.on) {
-      if ((m = h.match(/^#\/historia(?:\/([a-z]{3,12}))?$/))) { screen = 'history'; arg = m[1] || null; }
+      if ((m = h.match(/^#\/historia(?:\/([a-z]{3,12}(?:\/\d{6,14})?))?$/))) { screen = 'history'; arg = m[1] || null; }
       else if ((m = h.match(/^#\/rodzina(?:\/([A-Za-z0-9_-]{1,20}(?:\/[a-z]{3,12})?))?$/))) { screen = 'family'; arg = m[1] || null; }
       else if (screen === 'profile') { screen = 'family'; arg = ({ preferencje: 'me/wazne', wykluczenia: 'me/czego', sklepy: 'sklepy', ustawienia: 'ustawienia', informacje: 'ocena' })[arg] || null; }
       else if (screen === 'home' && A.store.get('onboarded', false)) screen = 'shelves';

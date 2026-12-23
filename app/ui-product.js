@@ -484,7 +484,7 @@
     const sh = A.shelves.shelves.find(s => s.id === A.shelves.active) || A.shelves.shelves[0];
     const fam = A.familyShort ? A.familyShort(prod, cur && cur.prod === prod ? cur.an : null, cur && cur.prod === prod ? cur.fam : null) : null;
     // 2.8.0: zeskanowany produkt zastępuje pasującą ogólną pozycję („mleko”) i od razu ląduje w koszyku.
-    const gen = prod.code && !sh.items.some(i => i.code === prod.code) ? Shelf.findGeneric(sh, { name: prod.name || '', categories: prod.categories }, A.guessCategory) : null;
+    const gen = prod.code && !sh.items.some(i => i.code === prod.code) ? Shelf.findGeneric(sh, { name: prod.name || '', categories: prod.categories }, A.guessCategory, A.looseItem) : null;
     if (gen) {
       const rr = Shelf.replaceItem(A.shelves, sh.id, gen.id, { name: prod.name || ('Produkt ' + prod.code), code: prod.code, pct: pm ? pm.pct : null, categories: prod.categories, fam });
       if (!rr.error) {

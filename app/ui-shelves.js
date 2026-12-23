@@ -371,7 +371,7 @@
     }
   };
   async function shareShelf() {
-    const sh = active(), text = Shelf.shareText(sh);
+    const sh = active(), text = Shelf.shareText(A.shareNames ? A.shareNames(sh) : sh);
     let done = false;
     if (navigator.share) { try { await navigator.share({ title: sh.name, text }); done = true; } catch (e) { if (e && e.name === 'AbortError') return; } }
     if (!done) { try { await navigator.clipboard.writeText(text); done = true; A.toast('Skopiowano listę. Wklej ją w SMS-ie albo komunikatorze.'); } catch (e) { A.toast('Nie udało się udostępnić listy.'); } }

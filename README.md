@@ -16,6 +16,16 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nasze produkty: Lupka zna to, co kupujecie stale (23.12.2026, wersja 4.2.0)
+
+- Tylko w nowym wyglądzie, plik `app/ui-no.js` (`N.ours`). Dolne menu: „Historia” → **„Nasze”**, zakładki Stałe / Ostatnie / Pasują nam.
+- **Stałe to dawne ulubione** (ten sam klucz `dcn-d-fav`; stary wygląd dalej pokazuje serca). Dochodzą pola: `w` (nazwa domowa), `s` (skład z dnia zapamiętania), `st` (kiedy). Wszystko zostaje w telefonie.
+- **Lista:** „jogurt” (też odmieniony, z ilością, podyktowany) dopisuje Wasz jogurt. „Dopisz samo” albo „Tym razem inny produkt” zostawia zwykłą rzecz. W sklepie zeskanowany inny jogurt zastępuje pozycję tak jak wcześniej (`A.looseItem`). Wysłana lista ma w nawiasie pełną nazwę.
+- **Zmiana składu:** porównujemy składniki, nie tekst. Procenty, kolejność i literówki to nie zmiana. Ekran „Zmienił się skład” (`#/historia/zmiana/KOD`): kogo dotyczy, co doszło, co zniknęło. Dane stałych odświeżamy raz na otwarcie aplikacji (kopia ważna tydzień). Nie wysyłamy powiadomień: zmianę widać po otwarciu.
+- **Koniec zakupów:** „Kupujecie to stale?”, najwyżej 4 produkty, nigdy z alergenem. Po odmowie pytamy dopiero po trzech kolejnych zakupach (`dcn-d-ours-no`).
+- Zasady alergii bez zmian: stały produkt też ma „sprawdź etykietę”, dopóki nikt jej nie sprawdził.
+- Test: `tests/e2e-d-nasze.mjs`.
+
 ## Nowy wygląd dla wszystkich, stary do wyboru (23.12.2026, wersja 4.1.0)
 
 - **Domyślny jest nowy wygląd** (`CONFIG.newLook: true`). Kto woli stary, wybiera go w: Rodzina → Ustawienia → Wygląd. Powrót: Profil → Ustawienia → Wygląd aplikacji. Wybór (`dcn-look`) zostaje w telefonie; działają też linki `?wyglad=nowy` i `?wyglad=stary`. Osoby, listy i historia są wspólne, karty i punkty tylko w starym.

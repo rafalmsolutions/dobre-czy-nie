@@ -90,11 +90,11 @@ const Shelf = (() => {
   /* Zamiana ogólnej pozycji (2.8.0): pierwsza nieodhaczona rzecz bez kodu, której nazwa zaczyna słowo w nazwie produktu
      („mleko” → „Mleko 2%”, „jogurty” → „Jogurt naturalny”) albo której kategoria (zgadnięta z nazwy) jest kategorią produktu. */
   const words = s => fold(s).replace(/[^a-z0-9]+/g, ' ').trim();
-  function findGeneric(sh, prod, guess) {
+  function findGeneric(sh, prod, guess, loose) { // loose(i): stały produkt dopisany samą nazwą („Jogurt”) też można zastąpić innym
     if (!sh || !prod) return null;
     const pn = ' ' + words(prod.name) + ' ', cats = prod.categories || [];
     return sh.items.find(i => {
-      if (i.code || i.checked) return false;
+      if (i.checked || (i.code && !(loose && loose(i)))) return false;
       const n = words(i.name); if (!n) return false;
       if (pn.includes(' ' + n)) return true;
       if (!n.includes(' ') && n.length >= 5 && pn.includes(' ' + n.slice(0, Math.max(4, n.length - 2)))) return true;
@@ -201,6 +201,13 @@ const Shelf = (() => {
     sh.items.push(it);
     return { state: s, item: it };
   }
+  /* „Tym razem inny produkt”: zostaje sama nazwa, bez kodu. */
+  function uncode(st, shelfId, itemId) {
+    const s = copy(st), sh = find(s, shelfId), it = sh && sh.items.find(i => i.id === itemId);
+    if (!it) return { state: st, error: 'missing' };
+    it.code = null; it.pct = null; it.fam = null;
+    return { state: s, item: it };
+  }
   function setQty(st, shelfId, itemId, qty, unit) {
     const s = copy(st), sh = find(s, shelfId), it = sh && sh.items.find(i => i.id === itemId);
     if (!it) return { state: st, error: 'missing' };
@@ -281,7 +288,7 @@ const Shelf = (() => {
   }
   function hasCode(st, code) { return st.shelves.some(sh => sh.items.some(i => i.code === code && !i.checked)); }
 
-  return { FREE_LIMIT, MAX_ITEMS, UNITS, parseQty, splitSpeech, findGeneric, replaceItem, undoReplace, fmtQty, setQty, renameItem, updateInfo, newState, load, addShelf, renameShelf, deleteShelf, setActive, addItem, toggleItem, removeItem, clearChecked, grouped, progress, isComplete, rewardable, shareText, breakfastGood, hasCode };
+  return { FREE_LIMIT, MAX_ITEMS, UNITS, parseQty, splitSpeech, findGeneric, replaceItem, undoReplace, fmtQty, setQty, uncode, renameItem, updateInfo, newState, load, addShelf, renameShelf, deleteShelf, setActive, addItem, toggleItem, removeItem, clearChecked, grouped, progress, isComplete, rewardable, shareText, breakfastGood, hasCode };
 })();
 
 if (typeof module !== 'undefined' && typeof document === 'undefined') module.exports = Shelf;
