@@ -97,7 +97,7 @@ function shelfBody(k, all, day) {
   const prod = (p, i) => `<a class="pr${p.score < 50 ? ' lo' : ''}" style="--i:${i}" href="/app/#/p/${esc(p.code)}"><b>${nb(esc(p.name))}</b><span>${esc(who(p))}</span>${i ? '' : `<span>${facts(p, unit)}</span>`}<span class="s">${p.score}<small>na 100</small></span>${pic(k, p)}</a>`;
   return `<section class="hr"><div class="hl"><p class="crumb"><a href="/kategorie/">Najlepszy skład</a></p>${icon(k, 'hi')}
 <h1>${esc(k.label)}: które wybrać?</h1>
-<p class="lead">${best ? nb(`Najwyższą ocenę składu ma ${esc(best.name)}${best.brand ? ` (${esc(best.brand)})` : ''}. `) : ''}${nb(`Dobrą ocenę ma ${k.good}% z ${k.n} produktów, które sprawdziliśmy.`)}</p>
+<p class="lead">${best ? nb(k.top.filter(p => p.score === best.score).length > 1 ? `Najwyższą ocenę składu, ${best.score} na 100, ma kilka produktów naraz, między innymi ${esc(best.name)}${best.brand ? ` (${esc(best.brand)})` : ''}. ` : `Najwyższą ocenę składu ma ${esc(best.name)}${best.brand ? ` (${esc(best.brand)})` : ''}. `) : ''}${nb(`Dobrą ocenę ma ${k.good}% z ${k.n} produktów, które sprawdziliśmy.`)}</p>
 <a class="btn big" href="/app/#/lista/${esc(k.key)}">Ułóż dla mojej rodziny</a></div>
 <div class="po">${k.top.slice(0, 3).map(prod).join('')}</div></section>
 ${rest.length ? `<section class="sec"><h2 class="md">Kolejne na liście</h2><ol class="rs" start="4">${rest.map(p => `<li><a href="/app/#/p/${esc(p.code)}">${pic(k, p)}<span><b>${nb(esc(p.name))}</b>${esc(who(p))}</span><span>${facts(p, unit)}</span><span class="s">${p.score}</span></a></li>`).join('')}</ol>

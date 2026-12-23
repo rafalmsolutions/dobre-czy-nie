@@ -324,7 +324,7 @@ function categoryPage(k, all) {
     desc: `${k.label} z najlepszym składem według Lupki (${when}). Porównaliśmy ${nProd(k.n)} z polskich sklepów: cukier, sól, dodatki. ${k.good}% ma dobrą ocenę.`,
     crumbs: [['/', 'Lupka'], ['/kategorie/', 'Najlepszy skład'], [`/kategorie/${k.slug}/`, k.label]],
     ld: [ORG, { '@type': 'ItemList', name: `${k.label} z najlepszym składem`, numberOfItems: k.top.length, itemListOrder: 'https://schema.org/ItemListOrderDescending',
-      itemListElement: k.top.map((p, i) => ({ '@type': 'ListItem', position: i + 1, item: { '@type': 'Product', name: p.name, ...(p.brand ? { brand: { '@type': 'Brand', name: p.brand } } : {}), gtin: p.code, ...(p.image ? { image: p.image } : {}) } })) }]
+      itemListElement: k.top.map((p, i) => ({ '@type': 'ListItem', position: i + 1, name: p.brand ? `${p.name} (${p.brand})` : p.name })) }] // bez typu Product: Google wymaga przy nim ceny albo opinii, a Lupka ich nie ma
   });
 }
 function indexPage(cats) {
