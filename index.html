@@ -233,7 +233,7 @@ footer{padding:clamp(3rem,6vw,6rem) var(--m) 2rem}.mark{display:flex;align-items
   Object.values(T).forEach(t => Object.keys(t).forEach(k => { t[k] = t[k].replace(/(^|[\s(„])([aiouwzAIOUWZ]) /g, '$1$2\u00a0'); }));
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let lang = 'pl';
-  try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lupka-lang') || ((navigator.language || '').toLowerCase().startsWith('pl') ? 'pl' : 'en'); } catch (e) { }
+  try { lang = new URLSearchParams(location.search).get('lang') || localStorage.getItem('lupka-lang') || 'pl'; } catch (e) { }
 
   // Żywa odpowiedź: te same słowa i znaki, które pokazuje aplikacja dla tych produktów (Kuba: alergia na orzechy, Ola: pilnuje cukru, Marek: dieta wegetariańska).
   const G = { yes: 'M10 17.5l5 5 9.5-10.5', warn: 'M17 9.5v9M17 24.5v.1', no: 'M11.5 11.5l11 11M22.5 11.5l-11 11', ask: 'M8 9.5h18M8 17h18M8 24.500h11' };

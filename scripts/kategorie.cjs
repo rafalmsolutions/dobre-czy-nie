@@ -21,9 +21,11 @@ const MAX_SUGAR = { 'en:sodas': 5 };
 const FOREIGN = /[éèêëàâäçîïôöûùüßñåøæœčěřšžýáíůú]|[\u0400-\u04FF]/i;
 const FOREIGN_W = /\b(frais|plein|sans|sel|sucre|ajout[eé]?|lait|blanc|nature|avec|integrale|con|fiocchi|avena|galletas|muesli|added|sugar|flavour|jelly|mit|und|ohne|butter|tuna|chunks|brine|olio|olive|oil|extravergine|lentilles|champignons|dattelcherrytomaten|couscous|powder)\b/i;
 const NEED_SUGAR = new Set(['en:yogurts', 'en:milks', 'en:quarks', 'en:dairy-desserts', 'en:fruit-juices', 'en:jams', 'en:biscuits', 'en:chocolates', 'en:mueslis']);
+/* Na słodkich półkach bez znanej ilości cukru nie da się powiedzieć „najlepszy”. */
+const SWEET = new Set(['en:candies', 'en:ice-creams', 'en:biscuits', 'en:chocolates', 'en:jams', 'en:sweet-spreads', 'en:sodas', 'en:dried-fruits']);
 /** Czy produkt może stać na liście najlepszych: polska nazwa, właściwa półka, wartości możliwe w tej kategorii. */
 const okName = (key, p) => !!p.name && !FOREIGN.test(p.name) && !FOREIGN_W.test(p.name) && !/\*{2}/.test(p.name) && !(WRONG[key] && WRONG[key].test(p.name));
-const okData = (key, group, p) => !(key === 'en:dried-fruits' && p.sugars != null && p.sugars < 10) && !(NEED_SUGAR.has(key) && p.sugars === 0) && !(group === 'meat' && key !== 'en:fishes' && key !== 'en:fresh-meats' && p.salt === 0);
+const okData = (key, group, p) => !(SWEET.has(key) && p.sugars == null) && !(key === 'en:chocolates' && p.sugars < 3 && !/bez (dodatku )?cukr/i.test(p.name)) && !(key === 'en:dried-fruits' && p.sugars != null && p.sugars < 10) && !(NEED_SUGAR.has(key) && p.sugars === 0) && !(group === 'meat' && key !== 'en:fishes' && key !== 'en:fresh-meats' && p.salt === 0);
 /** Najlepszy skład nie może oznaczać „dużo cukru”. Gdy na półce prawie nic innego nie ma, zostaje pierwotna lista. */
 function pickTop(key, group, list, hiSugar, max) {
   const base = list.filter(p => okName(key, p) && okData(key, group, p));
@@ -32,7 +34,7 @@ function pickTop(key, group, list, hiSugar, max) {
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const calm = s => { s = String(s || '').trim(); return /[a-ząćęłńóśźż]/.test(s) || s.replace(/[^A-ZĄĆĘŁŃÓŚŹŻ]/g, '').length < 5 ? cap(s) : cap(s.toLowerCase()); };
-const brandName = s => { s = calm(String(s || '').replace(/^[a-z]{2}:/, '')); if (/^[a-ząćęłńóśźż0-9]+(-[a-ząćęłńóśźż0-9]+)+$/i.test(s) && s.slice(1) === s.slice(1).toLowerCase()) s = s.replace(/-/g, ' '); return /^carrefour/i.test(s) ? 'Carrefour' : s; };
+const brandName = s => { s = calm(String(s || '').replace(/^[a-z]{2}:/, '')); if (/^[a-ząćęłńóśźż0-9]+(-[a-ząćęłńóśźż0-9]+)+$/i.test(s) && s.slice(1) === s.slice(1).toLowerCase()) s = s.replace(/-/g, ' '); s = s.replace(/([a-z]) s(?= |$)/g, "$1's"); return /^carrefour/i.test(s) ? 'Carrefour' : s; };
 
 /* ---------- Drobne ---------- */
 const icon = (k, cls) => ART[k.key] ? `<img class="${cls || ''}" src="/app/img/n/${ART[k.key]}.webp" alt="" width="240" height="240" loading="lazy">` : `<span class="lt ${cls || ''}" aria-hidden="true">${esc(k.label.charAt(0).toLowerCase())}</span>`;
