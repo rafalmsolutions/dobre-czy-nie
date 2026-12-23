@@ -1,6 +1,7 @@
 /* 1. Ikonka półki przelatuje z kafla na stronę półki i z powrotem. Bez obsługi w przeglądarce: zwykłe przejście.
    2. Wejścia części strony: startują, gdy część wejdzie na ekran, i trwają swój czas. Liczby się naliczają, klocki składu dochodzą po jednym.
-   Czeka (jest niewidoczne) tylko to, co leży pod ekranem; gdy obserwator nie zadziała, po 2 s pokazujemy wszystko. */
+   Czeka (jest niewidoczne) tylko to, co leży pod ekranem; gdy obserwator nie zadziała, po 2 s pokazujemy wszystko.
+   Czas liczymy od pierwszej narysowanej klatki: strona otwarta w karcie w tle też zagra, gdy ktoś na nią przejdzie. */
 (()=>{const N='polka',S='.tw a,.twelve a',A=u=>String(u||'').split(/[?#]/)[0],set=(el,v)=>{if(el)el.style.viewTransitionName=v},own=()=>document.querySelector('.hi');
 const cicho=v=>v&&['ready','finished','updateCallbackDone'].forEach(k=>v[k]&&v[k].catch(()=>{}));
 ['pageswap','pagereveal'].forEach(t=>addEventListener(t,e=>cicho(e.viewTransition)));
@@ -19,5 +20,5 @@ if(e.matches('.sk-a,.vd>div,.ti>div')){const t=tekst(e);if(t)licz(t,d+100,1000)}
 if(e.matches('.sk li')){const n=e.querySelector('.sk-n'),ile=+n.textContent;if(ile>1){n.textContent='1';for(let j=1;j<ile;j++)setTimeout(()=>{n.textContent=j+1},d+330+j*95)}}};
 const start=()=>{const l=[...document.querySelectorAll(S)].filter(e=>e.getBoundingClientRect().top>innerHeight*.92);if(!l.length)return;let zyje=false;const pokaz=()=>l.forEach(e=>e.classList.remove('r-w'));
 const io=new IntersectionObserver(es=>{zyje=true;let i=0;es.forEach(x=>{const e=x.target;if(x.isIntersecting){io.unobserve(e);graj(e,i++)}else if(x.boundingClientRect.bottom<0){io.unobserve(e);e.classList.remove('r-w')}})},{rootMargin:'0px 0px -9% 0px',threshold:.12});
-l.forEach(e=>{e.classList.add('r-w');io.observe(e)});setTimeout(()=>{if(!zyje){io.disconnect();pokaz()}},2000);addEventListener('beforeprint',pokaz)};
+l.forEach(e=>{e.classList.add('r-w');io.observe(e)});const f=requestAnimationFrame;f(()=>f(()=>setTimeout(()=>{if(!zyje){io.disconnect();pokaz()}},2000)));addEventListener('beforeprint',pokaz)};
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start()})();
