@@ -16,8 +16,9 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
-## Marki bez dopisku „xx:” (23.12.2026, wersja 4.2.1, w przygotowaniu)
+## Nowe ikonki półek i marki bez dopisku „xx:” (23.12.2026, wersja 4.2.1, w przygotowaniu)
 
+- 17 nowych ikonek (`app/img/n`): napoje roślinne, słodkie kremy, hummus, kasze, strączki, dania gotowe, bakalie, napoje gazowane, twarogi, desery mleczne, śmietana, kiełbasy i parówki, konserwy rybne, warzywa w puszce, mrożonki, słone przekąski, herbaty. Widać je w aplikacji przy produktach bez zdjęcia i na stronie „Najlepszy skład”.
 - Marka produktu z kopii bazy nie pokazuje już znacznika języka („xx:Fruvita” → „Fruvita”) i zaczyna się od wielkiej litery. Kod: `brandLabel` w `app/core.js`.
 
 ## Nowa strona lupka.app (23.12.2026, w przygotowaniu, gałąź `strona-nowy-wyglad`)
