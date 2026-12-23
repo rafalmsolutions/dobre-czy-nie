@@ -15,6 +15,7 @@ const ROOT = path.join(__dirname, '..');
 const DATA = arg('data', path.join(ROOT, 'data'));
 const OUT = arg('out', ROOT);
 const BASE = 'https://lupka.app';
+const W = require('./wyglad.cjs');
 
 /* ---------- Logika aplikacji (te same pliki co w telefonie) ---------- */
 const ctx = { console, Intl, URL };
@@ -54,21 +55,14 @@ const BUILT = meta && meta.built ? meta.built : today;
 /* ---------- Wygląd (jak strona główna) ---------- */
 const LOGO = '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-lupka" viewBox="0 0 100 100"><path d="M68 68L86 86" stroke="#10243E" stroke-width="12" stroke-linecap="round"/><circle cx="42" cy="42" r="22" fill="#FFFFFF"/><path d="M50.65 15.37A28 28 0 0 1 37.14 69.57" fill="none" stroke="#2E9E55" stroke-width="12" stroke-linecap="round"/><path d="M21.86 61.45A28 28 0 0 1 14.61 36.18" fill="none" stroke="#E5533D" stroke-width="12" stroke-linecap="round"/><path d="M22.55 21.86A28 28 0 0 1 32.42 15.69" fill="none" stroke="#F2B43C" stroke-width="12" stroke-linecap="round"/></symbol></svg>';
 const CSS = `:root{--bg:#E3ECF6;--ink:#10243E;--muted:#48607C;--line:#C7D7EA;--g:#2E9E55;--y:#F2B43C;--r:#E5533D;--f-d:Outfit,system-ui,sans-serif;--f-b:Outfit,system-ui,sans-serif}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-b);font-size:17px;line-height:1.6}
-a{color:inherit}.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 20px}
 h1,h2,h3{font-family:var(--f-d);letter-spacing:-.02em;line-height:1.12;margin:0}
-h1{font-size:clamp(32px,5vw,50px);font-weight:700;margin:10px 0 16px}
-h2{font-size:clamp(23px,3vw,30px);font-weight:800;margin:44px 0 12px}h3{font-size:19px;font-weight:800;margin:24px 0 6px}
+h1{font-size:clamp(2.2rem,5.3vw,4.5rem);line-height:1.02;text-wrap:balance;font-weight:700;margin:10px 0 20px}
+h2{font-size:clamp(1.75rem,3vw,2.5rem);font-weight:700;margin:64px 0 16px}h3{font-size:19px;font-weight:800;margin:24px 0 6px}
 p{margin:0 0 14px}ul,ol{margin:0 0 14px;padding-left:22px}li{margin:4px 0}
 .kick{font-size:12.5px;font-weight:800;letter-spacing:0;color:#48607C;display:none}
 .lead{font-size:19px;color:#10243E}.muted{color:var(--muted)}.small{font-size:14.5px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 20px;border-radius:999px;background:var(--ink);color:#fff;font-weight:800;font-size:15px;text-decoration:none;border:2px solid var(--ink);white-space:nowrap}
-.btn.ghost{background:transparent;color:var(--ink)}
-header.top{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 90%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-header .wrap{display:flex;align-items:center;gap:22px;height:64px}
-.logo{display:inline-flex;align-items:center;gap:8px;text-decoration:none}.logo svg{width:32px;height:32px}.logo b{font-family:var(--f-d);font-weight:800;font-size:25px;letter-spacing:-.025em}
-nav.links{display:flex;gap:24px;font-weight:800;font-size:15px;flex:1;margin-left:14px}nav.links a{text-decoration:none;opacity:.8}nav.links a:hover,nav.links a[aria-current]{opacity:1}nav.links a[aria-current]{text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:3px}
 main{padding:18px 0 40px}.doc{max-width:860px}
 .crumbs{font-size:14px;font-weight:700;color:var(--muted);margin-top:10px}.crumbs a{text-decoration:none}.crumbs a:hover{text-decoration:underline}
 .card{background:#fff;border-radius:32px;padding:22px 24px;margin:16px 0}
@@ -95,13 +89,11 @@ main{padding:18px 0 40px}.doc{max-width:860px}
 .vs th:nth-child(2),.vs td:nth-child(2){background:#E4F8EB}.wide{position:relative;left:50%;transform:translateX(-50%);width:min(1160px,calc(100vw - 40px))}.apps{min-width:900px;font-size:14.5px}.apps td,.apps th{min-width:150px}.apps td:first-child{min-width:130px}
 details{background:#fff;border-radius:18px;padding:14px 18px;margin:10px 0}summary{font-weight:800;cursor:pointer}details p{margin:10px 0 0}
 .src{font-size:14.5px}.src li{margin:6px 0}
-footer{padding:26px 0 50px}footer .wrap{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 26px;padding-top:24px;flex-wrap:wrap}
-footer .links{display:flex;gap:10px 22px;flex-wrap:wrap;font-weight:800;font-size:14.5px}footer .muted{font-weight:700;font-size:14px}
-@media (max-width:760px){nav.links{display:none}header .wrap{justify-content:space-between}body{font-size:16.5px}.lead{font-size:17.5px}
+@media (max-width:760px){body{font-size:16.5px}.lead{font-size:17.5px}
 .card{padding:18px}.prod{padding:10px 12px 10px 8px;gap:10px}.prod .pos{display:none}.prod img,.prod .noimg{width:50px;height:50px}.prod .v{display:none}.prod .ring{--s:46px!important}
 .tbl{font-size:14.5px}.hide-m{display:none}.tbl th,.tbl td{padding:9px 10px}}`;
-const NAV = [['/jak-liczymy/', 'Jak liczymy'], ['/kategorie/', 'Kategorie'], ['/aplikacje-do-sprawdzania-skladu/', 'Porównanie aplikacji'], ['/#pytania', 'Pytania']];
-const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage }) => `<!doctype html>
+/* raw: gotowa treść strony z własnym układem i stylem css (porównanie, testy). */
+const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage, raw, css, robots }) => `<!doctype html>
 <html lang="pl">
 <head>
 <meta charset="utf-8">
@@ -110,7 +102,7 @@ const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage 
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${BASE}${p}">
-<meta name="robots" content="index,follow,max-image-preview:large">
+<meta name="robots" content="${robots || 'index,follow,max-image-preview:large'}">
 <meta name="theme-color" content="#E3ECF6">
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-180.png">
@@ -124,26 +116,21 @@ const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage 
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap">
-<style>${CSS}</style>
+<style>${raw ? W.BASE_CSS + '\n' + W.BIG_CSS + '\n' + css : W.BASE_CSS + '\n' + CSS}</style>
+<script>document.documentElement.classList.add('js')</script>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [].concat(ld || [], crumbs ? [{ '@type': 'BreadcrumbList', itemListElement: crumbs.map(([u, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: BASE + u })) }] : []) }).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
 ${LOGO}
-<header class="top"><div class="wrap">
-  <a class="logo" href="/" aria-label="Lupka – strona główna"><svg><use href="#i-lupka"/></svg><b>lupka</b></a>
-  <nav class="links" aria-label="Strony">${NAV.map(([u, n]) => `<a href="${u}"${p.startsWith(u) && u !== '/#pytania' ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</nav>
-  <a class="btn" href="/app/">Otwórz aplikację</a>
-</div></header>
-<main><div class="wrap doc">
+${W.header(p)}
+${raw ? `<main>${raw}</main>` : `<main><div class="wrap doc">
 ${crumbs ? `<nav class="crumbs" aria-label="Okruszki">${crumbs.map(([u, n], i) => i < crumbs.length - 1 ? `<a href="${u}">${esc(n)}</a> › ` : `<span>${esc(n)}</span>`).join('')}</nav>` : ''}
 ${kick ? `<span class="kick">${kick}</span>` : ''}
 <h1>${h1}</h1>
 ${lead ? `<p class="lead">${lead}</p>` : ''}
 ${body}
-</div></main>
-<footer><div class="wrap"><a class="logo" href="/"><svg><use href="#i-lupka"/></svg><b>lupka</b></a>
-<span class="links"><a href="/jak-liczymy/">Jak liczymy wynik</a><a href="/kategorie/">Produkty według kategorii</a><a href="/aplikacje-do-sprawdzania-skladu/">Porównanie aplikacji</a><a href="/privacy.html?z=strona">Polityka prywatności</a><a href="mailto:rafalmsolutions@gmail.com?subject=Lupka">Kontakt</a></span>
-<span class="muted">Dane: <a href="https://pl.openfoodfacts.org/">Open Food Facts</a> (ODbL) · © ${new Date(BUILT).getUTCFullYear()} Lupka</span></div></footer>
+</div></main>`}
+${W.footer(new Date(BUILT).getUTCFullYear())}
 <script>/* Anonimowe odsłony strony (GoatCounter, bez ciasteczek, bez IP); szanujemy „Nie śledź”. */
 (()=>{try{if(navigator.doNotTrack==='1'||/bot|crawl|spider|lighthouse/i.test(navigator.userAgent)||location.hostname!=='lupka.app')return;const r=document.referrer&&!document.referrer.startsWith(location.origin)?document.referrer:'';new Image().src='https://dobreczynie.goatcounter.com/count?p='+encodeURIComponent('strona'+location.pathname)+'&t='+encodeURIComponent(document.title.slice(0,100))+'&r='+encodeURIComponent(r)+'&s='+screen.width+'&rnd='+Math.random().toString(36).slice(2,8)}catch(e){}})();
 </script>
@@ -323,69 +310,20 @@ ${cta('Sprawdź swoje zakupy dla całej rodziny. Za darmo, bez konta.', '/app/',
 }
 
 /* ---------- 2b. Aplikacje do sprawdzania składu w Polsce ---------- */
-const APPS_ASOF = '22.10.2026';
 function appsPage() {
-  const nProd = meta && meta.products ? `ok. ${num(Math.round(meta.products / 100) / 10)} tys.` : 'kilkanaście tysięcy';
-  const A_ = ['Lupka (nasza)', 'Zdrowe Zakupy', 'Yuka', 'Open Food Facts', 'SkanuJemy'];
-  const rows = [
-    ['Cena', ['Za darmo, bez limitu skanów', 'Darmowa z limitem skanów; płatna subskrypcja zdejmuje limit i reklamy [2]', 'Podstawa za darmo; Premium od 15 USD rocznie [5]', 'Za darmo (projekt non-profit) [7]', 'Plan darmowy, większość funkcji płatna [8]']],
-    ['Reklamy', ['Nie', 'Tak, w wersji darmowej [1][2]', 'Nie [4]', 'Nie [7]', 'Nie [8]']],
-    ['Wynik dla kilku osób naraz', ['Tak: osobno każda osoba i jeden wynik rodziny', 'Nie znaleźliśmy w opisie', 'Nie znaleźliśmy w opisie', 'Nie znaleźliśmy w opisie', 'Nie znaleźliśmy w opisie']],
-    ['Jak ocenia jedzenie', ['0–100: 60% Nutri-Score, 30% dodatki według ryzyka, 10% przetworzenie (NOVA); metoda opisana publicznie', 'Ocena ze składników i wartości odżywczych [1]', '0–100: 60% Nutri-Score, 30% dodatki, 10% premia za bio [6]', 'Nutri-Score (A–E) i NOVA (1–4), bez jednej liczby [7]', 'Ocena dietetyka, analiza przez ekspertów bez AI [8]']],
-    ['Alergie i diety', ['14 alergenów UE, 4 diety, własne słowa; „Pilnuję”: cukier, sól, tłuszcze i inne', 'Własna lista składników, np. alergeny, gluten, cukry proste, tłuszcze utwardzone [1]', 'Ostrzeżenia o preferencjach w Premium [5]', 'Alergeny i etykiety (bio, bezglutenowe, wegańskie) w danych produktu [7]', '22 diety i wykluczenia, np. low FODMAP, bezhistaminowa [8]']],
-    ['Wyszukiwanie po nazwie', ['Za darmo', 'Tak [1]', 'W Premium [5]', 'Tak', 'Tak (filtry produktów) [8]']],
-    ['Baza produktów', [`Ta sama co Open Food Facts obok: ponad 3 mln produktów na świecie [7]. Polskie (${nProd}) działają też bez internetu`, 'Ponad 300 000 produktów [1]', '4 mln spożywczych i 2 mln kosmetyków [4]', 'Ponad 3 mln produktów na świecie [7]', '14 400 produktów z Biedronki, Lidla, Żabki i Auchan [8]']],
-    ['Kosmetyki', ['Tak (skład INCI)', 'Tak [1]', 'Tak [4]', 'Osobna baza Open Beauty Facts', 'Nie znaleźliśmy w opisie']],
-    ['Dodatki', ['Lista zakupów z dyktowaniem, stałe produkty i informacja o zmianie składu, porównanie 2–3 produktów', 'Porównywanie i dodawanie produktów [1]', 'Rekomendacje lepszych produktów [4]', 'Dodawanie produktów i zdjęć, ślad węglowy [7]', '480 przepisów, lista zakupów, kalorie [8]']],
-    ['Ocena w Google Play', ['Jeszcze nie ma (wkrótce)', '4,9 (61,4 tys. opinii), ponad 1 mln pobrań [1]', '5,0 (189 tys. opinii), ponad 10 mln pobrań [4]', '3,4 (7,73 tys. opinii), ponad 1 mln pobrań [7]', '4,6 w App Store i Google Play (wg strony) [8]']]
-  ];
-  const SRC = [
-    ['Zdrowe Zakupy w Google Play', 'https://play.google.com/store/apps/details?id=pl.healthyfood&hl=pl&gl=PL'],
-    ['Zdrowe Zakupy: regulamin subskrypcji', 'https://zdrowezakupy.org/regulamin-subskrypcji.html'],
-    ['Zdrowe Zakupy: strona', 'https://zdrowezakupy.org/'],
-    ['Yuka w Google Play', 'https://play.google.com/store/apps/details?id=io.yuka.android&hl=pl&gl=PL'],
-    ['Yuka: Premium', 'https://yuka.io/en/premium-member/'],
-    ['Yuka: jak oceniane są produkty', 'https://help.yuka.io/l/en/article/ijzgfvi1jq'],
-    ['Open Food Facts w Google Play', 'https://play.google.com/store/apps/details?id=org.openfoodfacts.scanner&hl=pl&gl=PL'],
-    ['SkanuJemy: strona', 'https://www.skanujemy.app/']
-  ];
-  const cite = t => esc(t).replace(/\[(\d)\]/g, (m, n) => `<a href="#zr${n}" class="small">[${n}]</a>`);
-  const body = `
-<p class="small muted">Stan na ${APPS_ASOF}. Stronę przygotował zespół Lupki, więc Lupka jest na pierwszym miejscu. Dane o innych aplikacjach pochodzą z ich stron i ze sklepu Google Play (numery w nawiasach prowadzą do źródeł). Jeśli coś się zmieniło, <a href="mailto:rafalmsolutions@gmail.com?subject=Por%C3%B3wnanie%20aplikacji">napisz do nas</a>, poprawimy.</p>
-<div class="card"><p style="margin:0"><b>W skrócie.</b> Wszystkie pięć aplikacji skanuje kod kreskowy i pokazuje skład. Różnią się tym, dla kogo liczą wynik, ile kosztują i jak dużą mają bazę. Z tego, co podają opisy aplikacji, tylko Lupka liczy wynik jednocześnie dla każdej osoby w rodzinie. Yuka i Open Food Facts (z jej bazy korzysta też Lupka) mają największe bazy na świecie, Zdrowe Zakupy dużą bazę polskich produktów, a SkanuJemy specjalizuje się w dietach leczniczych.</p></div>
-<h2>Porównanie</h2>
-<div class="scroll wide"><table class="tbl vs apps"><thead><tr><th></th>${A_.map(a => `<th>${esc(a)}</th>`).join('')}</tr></thead><tbody>
-${rows.map(([k, v]) => `<tr><td><b>${esc(k)}</b></td>${v.map(x => `<td>${cite(x)}</td>`).join('')}</tr>`).join('')}
-</tbody></table></div>
-<p class="small muted">Na telefonie tabelę przewiniesz w bok.</p>
-<h2>Którą wybrać?</h2>
-<ul>
-<li><b>Kupujesz dla kilku osób z różnymi potrzebami</b> (np. dziecko z alergią i ktoś, kto pilnuje cukru): <a href="/app/">Lupka</a>. Jeden skan pokazuje, komu produkt nie pasuje i dlaczego.</li>
-<li><b>Jesteś na diecie leczniczej</b> (low FODMAP, bez histaminy, SIBO): SkanuJemy ma do tego gotowe diety i ocenę dietetyka.</li>
-<li><b>Zależy Ci na dużej bazie polskich produktów</b> (ponad 300 tys.) i nie przeszkadzają Ci reklamy w darmowej wersji: Zdrowe Zakupy.</li>
-<li><b>Często kupujesz za granicą</b> albo chcesz premii za bio w ocenie: Yuka.</li>
-<li><b>Chcesz współtworzyć otwarte dane</b> o jedzeniu: Open Food Facts. Z tej bazy korzysta też Lupka, więc produkt dodany w jednej aplikacji trafia do obu.</li>
-</ul>
-<h2>Czym Lupka różni się od reszty</h2>
-<ul>
-<li><b>Wynik dla całej rodziny</b> z jednego skanu, z możliwością wyłączenia osób, dla których dziś nie kupujesz.</li>
-<li><b>Jawna metoda.</b> Każdy próg i każda kara są opisane na stronie <a href="/jak-liczymy/">Jak Lupka liczy wynik</a>.</li>
-<li><b>Spokojny ton:</b> „na co dzień” i „od czasu do czasu” zamiast „szkodliwe”. Dodatki obniżają ocenę tylko przy umiarkowanych i dużych zastrzeżeniach.</li>
-<li><b>Za darmo bez reklam i limitów</b>, łącznie z wyszukiwaniem i porównaniem. Dane profilu zostają w telefonie.</li>
-</ul>
-<p>Gdzie Lupka jest słabsza: polskich produktów w Open Food Facts jest na razie mniej (${nProd}) niż w bazie Zdrowych Zakupów (ponad 300 tys. <a href="#zr1" class="small">[1]</a>), a Lupka na razie działa w przeglądarce, bez aplikacji w sklepie. Brakujący produkt dodasz w minutę zdjęciem etykiety. Szczegółowe zestawienie z Yuką: <a href="/lupka-czy-yuka/">Lupka czy Yuka</a>.</p>
-<h2>Źródła</h2>
-<ol class="src">${SRC.map(([t, u], i) => `<li id="zr${i + 1}"><a href="${esc(u)}">${esc(t)}</a></li>`).join('')}</ol>
-<p class="small muted">Nazwy aplikacji są znakami towarowymi ich właścicieli. Lupka nie jest z nimi powiązana.</p>
-${cta('Sprawdź swoje zakupy dla całej rodziny. Za darmo, bez konta.', '/app/', 'Otwórz Lupkę')}`;
+  const np = meta && meta.products ? `ok. ${num(Math.round(meta.products / 1000))} tys. z Polski` : 'ponad 37 tys. z Polski';
   return page({
-    path: '/aplikacje-do-sprawdzania-skladu/', title: 'Aplikacje do sprawdzania składu produktów w Polsce – porównanie (2026)', h1: 'Aplikacje do sprawdzania składu: porównanie',
-    desc: 'Lupka, Zdrowe Zakupy, Yuka, Open Food Facts i SkanuJemy obok siebie: cena, reklamy, alergie i diety, baza produktów, wynik dla rodziny. Fakty ze źródłami.',
-    kick: 'PORÓWNANIE APLIKACJI', lead: 'Pięć popularnych w Polsce skanerów składu jedzenia: co potrafią, ile kosztują i która sprawdzi się w jakiej sytuacji.', body,
+    path: '/aplikacje-do-sprawdzania-skladu/', title: 'Aplikacje do sprawdzania składu produktów – porównanie (2026)', css: W.CMP_CSS, raw: W.appsBody(np),
+    desc: 'Lupka, Zdrowe Zakupy, Yuka, Open Food Facts i SkanuJemy: cena, reklamy, alergie, polska baza, kilka osób naraz. Którą wybrać? Fakty ze źródłami.',
     crumbs: [['/', 'Lupka'], ['/aplikacje-do-sprawdzania-skladu/', 'Porównanie aplikacji']],
-    ld: [ORG, { '@type': 'Article', headline: 'Aplikacje do sprawdzania składu produktów w Polsce – porównanie', inLanguage: 'pl-PL', dateModified: '2026-10-22', author: { '@id': BASE + '/#org' }, publisher: { '@id': BASE + '/#org' }, mainEntityOfPage: BASE + '/aplikacje-do-sprawdzania-skladu/' }]
+    ld: [ORG, { '@type': 'Article', headline: 'Aplikacje do sprawdzania składu produktów – porównanie', inLanguage: 'pl-PL', dateModified: W.APPS_ISO, author: { '@id': BASE + '/#org' }, publisher: { '@id': BASE + '/#org' }, mainEntityOfPage: BASE + '/aplikacje-do-sprawdzania-skladu/' }]
   });
 }
+/* ---------- 2c. Testy w Google Play ---------- */
+const testPage = () => page({
+  path: '/testuj/', title: 'Zostań testerem Lupki', css: W.TEST_CSS, raw: W.testBody(), robots: 'noindex,follow',
+  desc: 'Pomóż wprowadzić Lupkę do Google Play: dołącz do testów, zainstaluj aplikację i zostaw ją na 14 dni.'
+});
 
 /* ---------- 3. Kategorie ---------- */
 const TOP_N = 10, MIN_SCORED = 8;
@@ -491,10 +429,11 @@ ${cta('W aplikacji te same kategorie są posortowane dla Twojej rodziny.', '/app
 }
 
 /* ---------- Zapis ---------- */
-const urls = [['/', today], ['/jak-liczymy/', today], ['/aplikacje-do-sprawdzania-skladu/', '2026-10-22'], ['/lupka-czy-yuka/', '2026-10-22'], ['/privacy.html', '2026-10-29'], ['/usun-dane.html', '2026-10-29']];
+const urls = [['/', today], ['/jak-liczymy/', today], ['/aplikacje-do-sprawdzania-skladu/', W.APPS_ISO], ['/lupka-czy-yuka/', '2026-10-22'], ['/privacy.html', '2026-10-29'], ['/usun-dane.html', '2026-10-29']];
 write('jak-liczymy/index.html', methodPage());
 write('lupka-czy-yuka/index.html', yukaPage());
 write('aplikacje-do-sprawdzania-skladu/index.html', appsPage());
+write('testuj/index.html', testPage());
 let cats = [];
 if (fs.existsSync(path.join(DATA, 'c'))) {
   const seenSlug = new Set();

@@ -21,7 +21,9 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Strona główna w wyglądzie aplikacji. Motyw: kafel z imieniem. Na pierwszym ekranie żywa odpowiedź (trzy produkty, prawdziwe kody EAN-13), dalej etapy zakupów, przełącznik osoby, stałe produkty, najlepszy skład według kategorii, testerzy, pytania.
 - Zrzuty `img/ekrany/*.webp` to prawdziwe ekrany aplikacji 4.2.0 na zmyślonych markach. Ikonki `img/n/` te same co w aplikacji.
 - **Wyszukiwarki i asystenci AI:** nagłówek i pytania mówią językiem zapytań („Skaner składu dla całej rodziny”, „Jak sprawdzić, czy produkt zawiera gluten, mleko albo orzechy?”), odpowiedzi są w HTML bez skryptu, liczby z bazy mają datę. Bez sztuczek: Google wprost pisze, że llms.txt, dzielenie tekstu na kawałki i dodatkowe znaczniki nie pomagają. `llms.txt` zostaje jako zwięzłe, aktualne fakty.
-- Podstrony (`scripts/build_pages.cjs`), `testuj/`, polityka i usuwanie danych: te same kolory i czcionka.
+- **Podstrony:** wspólny pasek, stopka i kolory w `scripts/wyglad.cjs`; treść składa `scripts/build_pages.cjs`. Polityka i usuwanie danych: te same kolory i czcionka.
+- **Porównanie aplikacji** od nowa: wybierasz, co jest ważne, i widzisz odpowiedź pięciu aplikacji; niżej „Którą wybrać?”, pełna tabela, pytania i źródła. Dane sprawdzone 23.12.2026, w jednym miejscu: `questions` i `SRC` w `scripts/wyglad.cjs`.
+- **Zostań testerem** od nowa: data końca 14 dni, trzy kroki z „Zrobione” (zapis tylko w telefonie), osobny komunikat na iPhonie. Strona powstaje w `build_pages.cjs`; kopia w `testuj/index.html` jest na zapas, po zmianie przebuduj ją i skopiuj.
 - Liczby w pytaniu „Skąd są dane” (37 058 i 8977) trzeba co jakiś czas odświeżyć z `data/meta.json` (`products`, `ingOk`).
 
 ## Nasze produkty: Lupka zna to, co kupujecie stale (23.12.2026, wersja 4.2.0)
