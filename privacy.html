@@ -28,6 +28,7 @@
   @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-old(root){animation:vt-o .16s ease-in both}::view-transition-new(root){animation:vt-n .38s .08s cubic-bezier(.2,.8,.2,1) both}}
   @keyframes vt-o{to{opacity:0}}@keyframes vt-n{from{opacity:0;transform:translateY(20px)}}
 </style>
+<script>/* cicho: przerwane przejście między stronami to nie błąd */['pageswap','pagereveal'].forEach(t=>addEventListener(t,e=>{const v=e.viewTransition;if(v)['ready','finished','updateCallbackDone'].forEach(k=>v[k]&&v[k].catch(()=>{}))}));</script>
 </head>
 <body>
 <main>
