@@ -32,7 +32,7 @@
     const w = who(id); if (!w) { A.go('#/rodzina'); return; } const p = cleanProfile(w.p), c = N.cares(w).startsWith('ważne') || !(p.allergens.length + p.diet.length + p.avoid.length + p.custom.length) ? 'nic nie wybrano' : N.cares({ p: Object.assign({}, p, { watch: [] }) }, true);
     N.screen(V, 'os|' + id, `${top(w.show, 'zmiany zapisują się same')}
       <label class="n-lab" for="nPName">${id === 'me' ? 'Twoje imię' : 'Imię'}</label><input class="n-field" id="nPName" data-id="${esc(id)}" maxlength="30" autocomplete="off" value="${esc(w.name)}" placeholder="${id === 'me' ? 'jeśli chcesz' : ''}">
-      <div class="n-menu">${link(`#/rodzina/${id}/czego`, 'Alergie i to, czego nie ' + (id === 'me' ? 'chcesz' : 'chce'), c)}${link(`#/rodzina/${id}/wazne`, 'Co jest ważne', p.watch.length ? few(p.watch.map(k => low(WN[k][0])), 3) : 'nic nie wybrano')}</div>
+      <div class="n-menu">${link(`#/rodzina/${id}/zdrowie`, 'Zdrowie i potrzeby', N.needsLine(p))}${link(`#/rodzina/${id}/czego`, 'Alergie i to, czego nie ' + (id === 'me' ? 'chcesz' : 'chce'), c)}${link(`#/rodzina/${id}/wazne`, 'Co jest ważne', p.watch.length ? few(p.watch.map(k => low(WN[k][0])), 3) : 'nic nie wybrano')}</div>
       <div class="n-foot">${id === 'me' ? '' : ask === 'os' ? `<div class="n-ask red"><p><b>Usunąć: ${esc(w.name)}?</b> Alergie i ustawienia tej osoby znikną z telefonu.</p><div class="n-two">${btn('', 'Zostaw', true, ' data-x="noask"')}${btn('', 'Tak, usuń', false, ` data-x="pdel2" data-id="${esc(id)}"`)}</div></div>` : ''}${foot2(id === 'me' || ask === 'os' ? '' : `<button class="n-btn sec" type="button" data-x="pdel">Usuń osobę</button>`)}</div>`, { nav: false });
   }
   act.pdel = () => { ask = 'os'; A.render(); }; act.noask = () => { ask = ''; A.render(); };
@@ -156,8 +156,8 @@
   act.polagain = () => { pol = null; privacy(); };
 
   A.route('family', arg => {
-    const [id, sec] = String(arg || '').split('/'); if (arg !== lastArg) { ask = ''; all = false; errc = msgS = ''; full = false; if (id !== 'nowa') nw = null; if (sec !== 'czego') up1 = ''; } lastArg = arg;
-    if (!id) family(); else if (id === 'nowa') { if (A.family.length >= A.FAMILY_MAX) { A.go('#/rodzina'); return; } fresh(); } else if (id === 'sklepy') stores(); else if (id === 'ustawienia') settings(); else if (id === 'ocena') how(); else if (id === 'prywatnosc') privacy(); else if (sec === 'czego') eats(id); else if (sec === 'wazne') cares(id); else person(id);
+    const [id, sec] = String(arg || '').split('/'), sub = { who, save, top, done, chip }; if (arg !== lastArg) { ask = ''; all = false; errc = msgS = ''; full = false; if (id !== 'nowa') nw = null; if (sec !== 'czego') up1 = ''; } lastArg = arg;
+    if (!id) family(); else if (id === 'nowa') { if (A.family.length >= A.FAMILY_MAX) { A.go('#/rodzina'); return; } fresh(); } else if (id === 'sklepy') stores(); else if (id === 'ustawienia') settings(); else if (id === 'ocena') how(); else if (id === 'prywatnosc') privacy(); else if (sec === 'czego') eats(id); else if (sec === 'wazne') cares(id); else if (sec === 'zdrowie') N.needs(id, sub); else person(id);
   });
   let lastArg = null;
 

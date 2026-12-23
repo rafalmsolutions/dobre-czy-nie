@@ -151,16 +151,20 @@
       const d = W[x.key] || { t: x.label, g: low(x.label), unk: low(x.label) + '?' }, lv = x.level, v = amt(x.value), base = { t: d.t, g: d.g, words: d.words, cell: d.cell, value: v, watch: x.key };
       if (lv == null) { out.push(Object.assign(base, { k: 'unk', why: d.unk, solo: 'nie wiemy' })); return; }
       if (x.good) { out.push(Object.assign(base, { k: 'yes', t: 'Tłuszcz', g: 'dobry tłuszcz', fat: true, why: 'tłuszcz głównie nienasycony', solo: 'głównie nienasycony' })); return; }
+      if (x.key === 'salt' && potassiumSalt(prod)) { out.push(Object.assign(base, { k: 'warn', why: 'dużo soli, ma też potas', solo: 'dużo, ma też potas', note: 'Potas może szkodzić przy chorobie nerek i niektórych lekach. Zapytaj lekarza lub farmaceutę.' })); return; }
       const word = d[lv] || ({ high: 'dużo ', mid: x.kind === 'more' ? 'źródło ' : 'średnio ', low: 'mało ' }[lv] + d.g);
       const k = x.kind === 'more' ? (lv === 'low' ? 'mid' : 'yes') : x.kind === 'contains' ? (lv === 'yes' ? 'warn' : 'yes') : { high: 'warn', mid: 'mid', low: 'yes' }[lv];
       out.push(Object.assign(base, { k, why: word, solo: d.g && v ? { high: 'dużo, ', mid: x.kind === 'more' ? '' : 'średnio, ', low: 'mało, ' }[lv] + v : word }));
     });
     return out;
   }
+  /* 4.3.0: „na plus”. Zawsze pod powodem i nigdy zamiast niego. Przy alergii, „dużo”, „nie wiemy” i rzeczach, których ktoś nie je, milczymy, żeby plus nie rozmył ostrzeżenia. */
+  const plusOf = (prod, p, rs) => (p.plus || []).length && prod.kind !== 'cosmetic' && !rs.some(r => r.al || ['soft', 'warn', 'unk'].includes(r.k)) ? uniq(plusFound(prod, p.plus.filter(k => k !== 'fiber' || !p.watch.includes('fiber')))).slice(0, 2) : [];
+  const plusLine = l => l && l.length ? `<span class="n-plus">${ic('M12 5v14M5 12h14')}${esc(and(l))}</span>` : '';
   const freshCos = p => !p.cosmetic.length && !allergyItems(p).length;
   /* 3.0.38: nikt z liczonych osób nie ma wykluczeń ani niczego nie pilnuje. Wtedy nie piszemy „Pasuje wszystkim”, tylko co jest w produkcie. */
   const noRules = prod => A.activeRows().every(r => { const p = cleanProfile(r.p); return prod.kind === 'cosmetic' ? freshCos(p) : N.fresh(p); });
-  N.fresh = p => !(p.watch.length + p.allergens.length + p.diet.length + p.avoid.length + p.custom.length);
+  N.fresh = p => !(p.watch.length + (p.plus || []).length + p.allergens.length + p.diet.length + p.avoid.length + p.custom.length);
   const sortR = l => l.map((r, i) => ({ r, i })).sort((a, b) => rk(a.r) - rk(b.r) || a.i - b.i).map(x => x.r);
 
   /* 3.0.41: „mleko, gluten, orzechy i 2 inne”: przy wielu alergiach nazwy alergenów zamiast składników, reszta policzona, nigdy pominięta po cichu. */
@@ -182,7 +186,7 @@
       if (top.k === 'unk') why = als.length > 1 ? few(als, 3) + '?' : same[0].why;
       const asks = rs.filter(x => x.k === 'ask');
       if (asks.length && ['soft', 'warn'].includes(top.k)) why += ', sprawdź etykietę';
-      return { id: r.id, me, name, rs, k: top.k, al: top.al, why, asks, look: askNames(uniq(rs.filter(x => x.al).map(x => x.gen))), noRs: !rs.length };
+      return { id: r.id, me, name, rs, plus: plusOf(prod, p, rs), k: top.k, al: top.al, why, asks, look: askNames(uniq(rs.filter(x => x.al).map(x => x.gen))), noRs: !rs.length };
     }).filter(x => !(noScores && x.noRs));
   };
 
@@ -362,7 +366,7 @@
     return el.querySelector('.n');
   };
   const large = () => document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
-  N.h = { and, low, cap, uniq, few: (l, m) => few(l, m), sym, shape, ic, btn, rbtn, pic, typo, foot2: l => foot2(l), quiet: (n, t) => quiet(n, t), day: t => day(t), BACK, X, GO, EASE, FADE, still, hit, ART, reasons, allergyItems, noRules };
+  N.h = { and, low, cap, uniq, few: (l, m) => few(l, m), sym, shape, ic, btn, rbtn, pic, typo, foot2: l => foot2(l), quiet: (n, t) => quiet(n, t), day: t => day(t), BACK, X, GO, EASE, FADE, still, hit, ART, reasons, plusOf, plusLine, sortR, allergyItems, noRules };
 
   N.loading = code => {
     put('load|' + code, `${rbtn('leave', 'Zamknij', X, 'on-navy')}${LENS('<i class="n-wait"></i>')}<div class="n-sheet"><h1>Sprawdzam…</h1><p role="status">Kod ${esc(code)}</p></div>`, { navy: true });
@@ -424,7 +428,7 @@
       if (!list.length) list = [{ id: 'yes', k: 'yes', name: 'Bez uwag', why: 'nic nie zgłaszamy' }];
     } else {
       const ok = ppl.filter(x => x.k === 'yes'), rest = ppl.filter(x => x.k !== 'yes');
-      const join = ok.length > 1 && !rest.some(x => x.k !== 'ask');
+      const join = ok.length > 1 && !rest.some(x => x.k !== 'ask') && !(ok.length < 4 && ok.some(x => x.plus.length)); // z „na plus” każdy ma własny kafel
       const own = s => s.replace('alergenów z Twojej listy', 'zaznaczonych alergenów'), group = k => { const l = rest.filter(x => x.k === k && (k !== 'unk' || x.al)); return l.length > 2 ? l : []; };
       const merged = ['unk', 'ask', 'na'].map(k => [k, group(k)]).filter(x => x[1].length), inG = new Set(merged.flatMap(x => x[1].map(y => y.id)));
       list = rest.filter(x => !inG.has(x.id)).map(x => ({ id: x.id, k: x.k, al: x.al, name: x.name, why: x.k === 'ask' ? null : x.why, look: own(x.look) }))
@@ -452,11 +456,11 @@
       t.size = i >= full ? (small % 2 && i === n - 1 ? 'wide' : 'half') : rows[i] > 0.38 ? 'big' : 'wide';
       if (t.k === 'ask') t.why = t.size === 'half' ? 'nie widać ' + t.look : askText(t.look);
       if (t.who) t.why = t.who + '. ' + cap(t.why);
-      t.q = i === 0 && t.k !== 'plain';
+      t.q = i === 0 && t.k !== 'plain'; if (t.size !== 'half') t.plus = solo ? (i === 0 && t.k !== 'plain' ? ppl[0].plus : null) : t.who || t.al ? null : (ppl.find(x => x.id === t.id && x.name === t.name) || {}).plus;
     });
     return { list, rows };
   }
-  const tile = (t, seen) => `<button class="nt nt-${t.k} nt-${t.size}${t.name.split(/\s/).some(w => w.length > 8) ? ' long' : ''}${t.k !== 'ask' ? '' : seen === 'old' ? ' changed' : seen === 'now' ? ' seen' : ''}" type="button" data-n="${t.k === 'plain' ? 'full' : 'why'}" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}. Dlaczego?">${t.size === 'big' ? `<b class="nt-nm">${esc(t.name)}</b>` : ''}<span class="nt-t">${t.size === 'big' ? '' : `<b>${esc(t.name)}</b>`}<span>${esc(t.why)}</span>${t.q ? '<em>Dlaczego?</em>' : ''}</span>${sym(t.k, t.k === 'ask' && seen === 'now')}</button>`;
+  const tile = (t, seen) => `<button class="nt nt-${t.k} nt-${t.size}${t.name.split(/\s/).some(w => w.length > 8) ? ' long' : ''}${t.k !== 'ask' ? '' : seen === 'old' ? ' changed' : seen === 'now' ? ' seen' : ''}" type="button" data-n="${t.k === 'plain' ? 'full' : 'why'}" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}.${t.plus && t.plus.length ? ` Na plus: ${esc(and(t.plus))}.` : ''} Dlaczego?">${t.size === 'big' ? `<b class="nt-nm">${esc(t.name)}</b>` : ''}<span class="nt-t">${t.size === 'big' ? '' : `<b>${esc(t.name)}</b>`}<span>${esc(t.why)}</span>${plusLine(t.plus)}${t.q ? '<em>Dlaczego?</em>' : ''}</span>${sym(t.k, t.k === 'ask' && seen === 'now')}</button>`;
 
   /* Wiersze: pełne kafle pojedynczo, małe po dwa. Wolne miejsce dzielimy według wagi wiersza. */
   function rowsHtml(t, seen) {
@@ -663,7 +667,7 @@
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
       : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? ({ pl: 'w bazie', cut: 'urwany', foreign: 'nie po polsku' }[ingredientsState(p.ingredients)]) : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
     put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([N.nm(p.name) || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
-      <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head" data-who="${esc(sel.id)}"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
+      <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head" data-who="${esc(sel.id)}"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span>${plusLine((cur.nPpl.find(x => solo || x.id === sel.id) || {}).plus)}</span>${sym(sel.k)}</div>
       ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" data-who="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
       <section class="n-card n-ing"><header><h2>Skład</h2><span>${src}</span></header><div class="n-txt">${has ? body : `<p class="n-blank">${cur.snapshot && p.ingOk ? 'Skład pokażemy po połączeniu z internetem' : 'Nie mamy składu'}</p><i></i><i></i><i></i>`}${note ? `<p class="n-strong">${esc(note)}</p>` : ''}</div>
       ${facts ? `<div class="n-facts">${facts}</div><small>${top.cell && wp ? `w ${per} produktu` : cur.local || p.localIngr ? (p.via === 'photo' ? 'Zdjęcie czytał telefon, mógł się pomylić.' : 'Skład zostaje w Twoim telefonie.') : 'Bazę tworzą ludzie, może być nieaktualna.'}</small>` : ''}</section>

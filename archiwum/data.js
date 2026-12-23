@@ -288,8 +288,8 @@ const PROFILE_OPTIONS = {
     { key: 'lactose', label: 'Bez laktozy' },
     { key: 'lowsodium', label: 'Niskosodowa' },
     { key: 'lowcarb', label: 'Niskowęglowodanowa (keto)' },
-    { key: 'diabetes', label: 'Dla osób z cukrzycą', approx: true },
-    { key: 'cardio', label: 'Dla serca (np. po zawale)', approx: true },
+    { key: 'diabetes', label: 'Mniej cukrów', approx: true },
+    { key: 'cardio', label: 'Mniej soli i tłuszczu nasyconego', approx: true },
     { key: 'mediterranean', label: 'Śródziemnomorska', approx: true },
     { key: 'lightdiet', label: 'Lekkostrawna', approx: true }
   ],
@@ -362,8 +362,8 @@ const CUSTOM_MAX = 20;
 const GOALS = [
   { key: 'weight', label: 'Schudnąć lub utrzymać wagę' },
   { key: 'muscle', label: 'Zbudować mięśnie' },
-  { key: 'cholesterol', label: 'Obniżyć cholesterol' },
-  { key: 'pressure', label: 'Obniżyć ciśnienie' },
+  { key: 'cholesterol', label: 'Lepsze tłuszcze' },
+  { key: 'pressure', label: 'Mniej soli' },
   { key: 'digestion', label: 'Lepsze trawienie (błonnik)' },
   { key: 'iron', label: 'Więcej żelaza' },
   { key: 'sugar', label: 'Mniej cukru, stabilna energia' },
@@ -373,8 +373,8 @@ const GOALS = [
 const GOAL_TILES = {
   weight: { label: 'Schudnąć', hint: 'mniej kalorii, więcej sytości', icon: 'goal_weight', bg: '#FFE3DE' },
   muscle: { label: 'Więcej białka', hint: 'budowa mięśni', icon: 'goal_muscle', bg: '#E0EEFF' },
-  cholesterol: { label: 'Zdrowe serce', hint: 'niższy cholesterol', icon: 'goal_heart', bg: '#FFE3DE' },
-  pressure: { label: 'Mniej soli', hint: 'niższe ciśnienie', icon: 'goal_salt', bg: '#ECE6FF' },
+  cholesterol: { label: 'Lepsze tłuszcze', hint: 'mniej nasyconych', icon: 'goal_heart', bg: '#FFE3DE' },
+  pressure: { label: 'Mniej soli', hint: 'słone produkty', icon: 'goal_salt', bg: '#ECE6FF' },
   digestion: { label: 'Lepsze trawienie', hint: 'więcej błonnika', icon: 'goal_fiber', bg: '#FFF3CC' },
   iron: { label: 'Więcej żelaza', hint: 'mniej zmęczenia', icon: 'goal_iron', bg: '#DDF5E8' },
   sugar: { label: 'Mniej cukru', hint: 'stabilna energia', icon: 'goal_sugar', bg: '#FFF3CC' },

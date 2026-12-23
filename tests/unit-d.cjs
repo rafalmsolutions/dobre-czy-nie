@@ -4,7 +4,7 @@ const dir = path.join(__dirname, '..', 'app');
 const ctx = { console, Intl, URL, setTimeout };
 vm.createContext(ctx);
 for (const f of ['data.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(dir, f), 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: f });
-const D = vm.runInContext('({ normalizeProduct, analyze, personalMatch, cleanProfile, migrateProfileD, watchFromGoals, WATCH, GOALS, WATCH_MAX, catListFilter, departmentFor, matchProfile, ingredientsReadable, rankForUser })', ctx);
+const D = vm.runInContext('({ normalizeProduct, analyze, personalMatch, cleanProfile, migrateProfileD, watchFromGoals, WATCH, GOALS, WATCH_MAX, catListFilter, departmentFor, matchProfile, ingredientsReadable, rankForUser, NEEDS, PLUS, GOAL_TILES, toggleNeed, plusFound, potassiumSalt })', ctx);
 
 let pass = 0, fail = 0;
 const ok = (c, name) => { if (c) pass++; else { fail++; console.log('  ✗ ' + name); } };
@@ -307,6 +307,29 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
   ok(L(F('Czipsy', ['en:potato-crisps'], 33, 5.5)) === 'high' && L(F('Orzechy w czekoladzie', ['en:chocolate-nuts'], 38, 10, { nutriments: { fat_100g: 38, 'saturated-fat_100g': 10, sugars_100g: 45 } })) === 'high', 'czipsy i orzechy w czekoladzie: dalej dużo');
   ok(L(F('Mieszanka orzechów', ['en:nuts'], 50, 9, { ingredients_text_pl: 'orzeszki ziemne, olej palmowy, sól' })) === 'high', 'orzechy z olejem palmowym: dalej dużo'); ok(L(F('Oliwa', [], 100, 14)) === 'low+' && L(F('Coś', ['en:nuts'], null, 6)) === 'high', 'bez kategorii patrzymy na nazwę; bez ilości tłuszczu nie zgadujemy');
   ok(M(F('Oliwa z oliwek', ['en:olive-oils'], 100, 14), { watch: ['satfat'] }).pct >= M(F('Oliwa z oliwek', ['en:olive-oils'], 100, 14), {}).pct, 'oliwa: wynik nieobniżony przez tłuszcz'); }
+
+// 4.3.0 „Zdrowie i potrzeby”: gotowe zestawy, „na plus”, sól z potasem.
+{ const E = D, clean = p => D.cleanProfile(p), all = JSON.stringify([D.NEEDS, D.PLUS, D.GOALS, D.GOAL_TILES]);
+  ok(!/serce|cukrzyc|ciśnieni|cholesterol|zawał|chorob|insulin/i.test(all), 'nazwy zestawów i celów mówią o jedzeniu, nie o chorobach');
+  ok(D.NEEDS.every(n => n.watch.every(k => D.WATCH.some(w => w.key === k)) && n.plus.every(k => D.PLUS[k])), 'zestawy używają istniejących pozycji');
+  ok(!('needs' in clean({ plus: ['grain'], nw: ['salt'] })) && !('plus' in clean({ plus: ['grain'] })), 'bez zestawu nie ma „na plus”');
+  const p = clean({ watch: ['salt', 'kcal'] }); D.toggleNeed(p, 'three'); let c = clean(p);
+  ok(c.watch.join() === 'salt,kcal,satfat,sugar' && c.nw.join() === 'satfat,sugar', 'zestaw dodaje brakujące pozycje', c); D.toggleNeed(c, 'fat'); c = clean(c); D.toggleNeed(c, 'three'); c = clean(c);
+  ok(c.watch.join() === 'salt,kcal,satfat' && c.needs.join() === 'fat' && c.plus.includes('oil'), 'drugi zestaw trzyma swoje, ręcznie wybrana sól zostaje', c); D.toggleNeed(c, 'fat'); c = clean(c);
+  ok(c.watch.join() === 'salt,kcal' && !c.needs && !c.plus && !c.nw, 'po odznaczeniu wszystko wraca', c);
+  const f = clean({ watch: ['kcal', 'carbs', 'processing', 'palm', 'sweeteners'] }); ok(D.toggleNeed(f, 'three') === false && f.watch.length === 5 && !f.needs, 'nie przekracza limitu');
+  const X = (n, ing, nm, o) => P(Object.assign({ product_name_pl: n, ingredients_text_pl: ing, nutriments: nm || {} }, o)), F = (pr, ...k) => D.plusFound(pr, k.length ? k : Object.keys(D.PLUS)).join('|');
+  ok(F(X('Chleb żytni', 'mąka żytnia razowa 58%, woda, sól', { fiber_100g: 8.5 })) === 'pełne ziarno|dużo błonnika', 'chleb razowy', F(X('Chleb żytni', 'mąka żytnia razowa 58%, woda, sól', { fiber_100g: 8.5 })));
+  ok(F(X('Chleb', 'zakwas (mąka żytnia razowa, woda), mąka pszenna')) === 'pełne ziarno', 'razowa w zakwasie na początku');
+  ok(F(X('Bułka', 'mąka pszenna, woda, mąka pełnoziarnista 3%')) === '' && F(X('Bułka', 'mąka pszenna, mąka pszenna razowa 4,5%, woda')) === '', 'odrobina mąki razowej to nie „pełne ziarno”');
+  ok(F(X('Płatki owsiane górskie', '')) === 'pełne ziarno' && F(X('Napój owsiany', 'woda, owies 10%', {}, { categories_hierarchy: ['en:beverages'] }), 'grain') === '', 'płatki owsiane tak, napój owsiany nie');
+  ok(F(X('Makrela wędzona', 'makrela 97%, sól', { salt_100g: 2.1, 'saturated-fat_100g': 5.5, fat_100g: 22 }, { categories_hierarchy: ['en:fishes'] })) === '' && F(X('Śledź', 'śledź, sól', {}, { categories_hierarchy: ['en:fishes'] })) === '' && F(X('Łosoś świeży', 'łosoś', { salt_100g: 0.1, 'saturated-fat_100g': 2.4, fat_100g: 13 }, { categories_hierarchy: ['en:fishes'] })) === 'ryba' && F(X('Paluszki rybne', 'mintaj 60%, mąka', {}, { categories_hierarchy: ['en:fishes'] })) === '' && F(X('Sos', 'woda, łosoś 2%, sól')) === '', 'ryba');
+  ok(F(X('Oliwa z oliwek', 'oliwa', { 'saturated-fat_100g': 14, fat_100g: 100 }, { categories_hierarchy: ['en:olive-oils'] })) === 'oliwa' && F(X('Olej lniany', 'olej lniany', { 'saturated-fat_100g': 9, fat_100g: 100 })) === 'olej lniany' && F(X('Ciastka', 'mąka pszenna pełnoziarnista, cukier', { sugars_100g: 28, fiber_100g: 7 })) === '' && F(X('Olej kokosowy', 'olej kokosowy', { 'saturated-fat_100g': 87, fat_100g: 100 }, { categories_hierarchy: ['en:vegetable-oils'] })) === '', 'oliwa tak, olej kokosowy nie');
+  const nut = s => X('Orzeszki', 'orzechy nerkowca, sól', { 'saturated-fat_100g': 9, fat_100g: 45, salt_100g: s, sugars_100g: 5 }, { categories_hierarchy: ['en:nuts'] });
+  ok(F(nut(0.02)) === 'orzechy' && F(nut(1.4)) === '' && F(nut(undefined)) === '', 'orzechy tylko, gdy wiemy, że mają mało soli');
+  ok(F(X('Hummus', 'ciecierzyca 60%, tahini')) === 'strączki' && F(X('Sos sojowy', 'woda, soja, pszenica, sól')) === '', 'strączki');
+  ok(D.potassiumSalt(X('Sól o obniżonej zawartości sodu', 'sól 66%, chlorek potasu 30%', { salt_100g: 66 })) && !D.potassiumSalt(X('Woda', 'woda, chlorek potasu', { salt_100g: 0.1 })) && !D.potassiumSalt(X('Sól morska', 'sól', { salt_100g: 99 })), 'sól z potasem');
+}
 
 console.log(`unit-d: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

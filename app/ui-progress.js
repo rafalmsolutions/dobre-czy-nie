@@ -297,7 +297,7 @@
     const f = A.$('profileForm'), next = { noScores: A.$('profNoScores') ? A.$('profNoScores').checked : false };
     ['allergens', 'diet', 'avoid', 'cosmetic', 'watch'].forEach(g => { next[g] = [...f.querySelectorAll(`input[name="${g}"]:checked`)].map(i => i.value); });
     next.goals = [...f.querySelectorAll('[data-act=prof-goal][aria-pressed=true]')].map(b => b.dataset.k);
-    next.custom = draftCustom.slice(); next.soft = ((person() || {}).p || A.profile).soft; // 4.0: „nie chce” ustawia nowy wygląd, stary go nie kasuje
+    next.custom = draftCustom.slice(); { const o = (person() || {}).p || A.profile; next.soft = o.soft; next.needs = o.needs; next.plus = o.plus; next.nw = o.nw; } // 4.0: „nie chce” ustawia nowy wygląd, stary go nie kasuje
     const pending = A.$('customInput') ? A.$('customInput').value.trim() : '';
     if (includePending && pending && !customProblem(pending, next.custom)) { next.custom.push(cleanCustom(pending)); draftCustom = next.custom.slice(); }
     const fp = person();

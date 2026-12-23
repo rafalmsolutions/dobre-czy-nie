@@ -965,9 +965,44 @@ function cleanProfile(p) {
   }
   // 4.0: „Nie chce” zamiast alergii (klucz alergenu albo 'c:'+nazwa własnego składnika). Takich rzeczy szukamy w składzie, ale bez śladów i bez prośby o etykietę.
   if (Array.isArray(p.soft)) { const ok = new Set(out.allergens.concat(out.custom.map(c => 'c:' + fold(c)))), s = [...new Set(p.soft.filter(k => ok.has(k)))]; if (s.length) out.soft = s; }
+  // 4.3.0: gotowe zestawy (needs), to, co warto wybierać (plus), i pozycje „Pilnuję” zaznaczone przez zestaw (nw), żeby odznaczenie zestawu nie ruszało wybranych ręcznie.
+  const pick = (v, ok) => Array.isArray(v) ? [...new Set(v.filter(k => ok.includes(k)))] : [];
+  const needs = pick(p.needs, NEEDS.map(n => n.key)), plus = pick(p.plus, Object.keys(PLUS)), nw = pick(p.nw, out.watch);
+  if (needs.length) { out.needs = needs; if (plus.length) out.plus = plus; if (nw.length) out.nw = nw; }
   out.noScores = p.noScores === true;
   return out;
 }
+/* Włączenie albo wyłączenie zestawu. Zwraca false, gdy nie zmieściłby się w limicie „Pilnuję”. */
+function toggleNeed(p, key) {
+  const n = NEEDS.find(x => x.key === key), on = (p.needs || []).includes(key); if (!n) return false;
+  if (!on) {
+    const add = n.watch.filter(k => !p.watch.includes(k)); if (p.watch.length + add.length > WATCH_MAX) return false;
+    p.needs = (p.needs || []).concat(key); p.watch = p.watch.concat(add); p.nw = (p.nw || []).concat(add); p.plus = [...new Set((p.plus || []).concat(n.plus))]; return true;
+  }
+  p.needs = p.needs.filter(k => k !== key);
+  const left = NEEDS.filter(x => p.needs.includes(x.key)), w = left.flatMap(x => x.watch), pl = left.flatMap(x => x.plus);
+  p.watch = p.watch.filter(k => !(p.nw || []).includes(k) || w.includes(k)); p.nw = (p.nw || []).filter(k => w.includes(k)); p.plus = (p.plus || []).filter(k => pl.includes(k)); return true;
+}
+/* Co w produkcie warto wybierać. Tylko fakty ze składu i tabeli, bez słowa o zdrowiu. Liczą się dwa pierwsze składniki (poza wodą), więc 3% mąki razowej to jeszcze nie „pełne ziarno”. */
+function plusFound(prod, keys) {
+  if (!prod || prod.kind === 'cosmetic' || !(keys || []).length) return [];
+  const nm = prod.nutriments || {}, name = ' ' + fold(prod.name || '').replace(/[^a-z0-9]+/g, ' ') + ' ', cats = prod.categories || [];
+  // „Warto” nie może stać przy czymś, czego ma być mniej: przy dużej ilości cukru, soli albo tłuszczu nasyconego nie ma żadnego plusa (NCEZ: ryby wędzone zamieniać na świeże, słodkie płatki ograniczać).
+  const hi = (k, v) => nutrientLevel(k, v, !!prod.drink) === 'high'; if (hi('sugars', nm.sugars) || hi('salt', nm.salt) || (hi('saturated-fat', nm.sat) && !goodFat(prod))) return [];
+  const parts = String(prod.ingredients || '').replace(/(\d),(\d)/g, '$1.$2').split(/[,;:()[\]]/).map(s => ({ t: cleanForMatch(s), pct: (/(\d+(?:\.\d+)?)\s*%/.exec(s) || [])[1] })).filter(x => /[a-z]{3}/.test(x.t) && !/^ (woda|sklad|skladniki|zakwas|mak[ai])( [\d %]*)?$/.test(x.t)).slice(0, 2);
+  const has = re => parts.some(x => re.test(x.t) && !(x.pct != null && +x.pct < 25)), first = re => !!parts[0] && re.test(parts[0].t), cat = re => cats.some(c => re.test(c));
+  const T = {
+    grain: () => !prod.drink && (has(/ (pelnoziarnist|razow|graham|owies |platki owsian|owsian[a-z]* platki)| z pelnego (ziarna|przemialu)/) || (!parts.length && / platki owsian/.test(name))) && 'pełne ziarno',
+    fiber: () => !prod.drink && nm.fiber >= 6 && 'dużo błonnika',
+    beans: () => !prod.drink && first(/ (fasol|ciecierzyc|soczewic|groch|bob |bobu )/) && 'strączki',
+    fish: () => nm.salt != null && !/ (paluszki|panier|sos|pasta) /.test(name) && (cat(/^en:([a-z-]+-)?fishes$|^en:(salmons|herrings|mackerels|sardines|trouts|tunas)$/) || first(/ (losos|sledz|makrel|sardynk|pstrag|dorsz|tunczyk|mintaj|szprot)/)) && 'ryba',
+    oil: () => goodFat(prod) && (/^ (oliwa|olej (rzepakow|lnian))/.test(name) || cat(/^en:(olive|rapeseed|colza|canola|linseed|flaxseed)-oils$/)) && (/ oliw/.test(name) || cat(/^en:olive-oils$/) ? 'oliwa' : / lnian/.test(name) || cat(/^en:(linseed|flaxseed)-oils$/) ? 'olej lniany' : 'olej rzepakowy'),
+    nuts: () => goodFat(prod) && nutrientLevel('salt', nm.salt, false) === 'low' && first(/ (orzech|orzeszk|migdal|nerkowc|pistacj)/) && 'orzechy'
+  };
+  return keys.map(k => T[k] && T[k]()).filter(Boolean);
+}
+/* Sól z dodatkiem potasu (zamiennik soli). Przy chorobie nerek i części leków potas może szkodzić, więc odsyłamy do lekarza. */
+const potassiumSalt = prod => !!prod && / (chlorek potasu|e508|potassium chloride) /.test(cleanForMatch(prod.ingredients || '').replace(/ e 508 /g, ' e508 ')) && ((prod.nutriments || {}).salt >= 30 || / sol /.test(' ' + fold(prod.name || '').replace(/[^a-z]+/g, ' ') + ' '));
 /* Pozycje „Pilnuję” wynikające z celów (bez powtórzeń, w kolejności listy WATCH). */
 function watchFromGoals(goals) {
   const set = new Set(); (goals || []).forEach(g => { const x = GOALS.find(y => y.key === g); if (x) x.watch.forEach(w => set.add(w)); });

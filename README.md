@@ -18,6 +18,15 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## „Zdrowie i potrzeby” (23.12.2026, wersja 4.3.0)
+
+- Rodzina → osoba → **„Zdrowie i potrzeby”** (tylko nowy wygląd, `app/ui-nz.js`, `N.needs`). Pięć gotowych zestawów (`NEEDS` w `app/data.js`): zaznaczają „Co jest ważne” (`watch`) i nową listę „Warto wybierać” (`plus`). Pola profilu: `needs`, `plus`, `nw` (co zaznaczył zestaw). Zostają w telefonie.
+- **Nazwy mówią o jedzeniu, nie o chorobach.** O tym, czy aplikacja jest wyrobem medycznym, decyduje jej przeznaczenie (MDR, MDCG 2019-11 rev. 1). Nie dopisywać nazw chorób bez rozmowy z prawnikiem. Test w `tests/unit-d.cjs` tego pilnuje. Z tego samego powodu cele w starym wyglądzie to teraz „Lepsze tłuszcze” i „Mniej soli” zamiast „Serce” i „Ciśnienie”, bez dopisku „także przy cukrzycy”.
+- „Na plus” (`plusFound` w `core.js`): pełne ziarno, błonnik od 6 g, strączki, ryba, oliwa i olej rzepakowy, orzechy z małą ilością soli. Liczą się dwa pierwsze składniki. Zawsze pod powodem. Bez plusa przy alergii, „nie wiemy” i wtedy, gdy produkt ma dużo cukru, soli albo tłuszczu nasyconego.
+- Sól z chlorkiem potasu dostaje ostrzeżenie i odesłanie do lekarza lub farmaceuty.
+- Testy: `tests/e2e-d-zdrowie.mjs`. Zasady sprawdzone w źródłach bez dietetyka i prawnika (decyzja właściciela z 23.12.2026), ekran mówi o tym wprost. Źródła: `claude/potrzeby-i-diety-2026-12.md` w projekcie.
+- Dawne nazwy celów z chorobami usunięte też z `archiwum/data.js` (klucze bez zmian).
+
 ## Nowe ikonki półek i marki bez dopisku „xx:” (23.12.2026, wersja 4.2.1)
 
 - 17 nowych ikonek (`app/img/n`): napoje roślinne, słodkie kremy, hummus, kasze, strączki, dania gotowe, bakalie, napoje gazowane, twarogi, desery mleczne, śmietana, kiełbasy i parówki, konserwy rybne, warzywa w puszce, mrożonki, słone przekąski, herbaty. Widać je w aplikacji przy produktach bez zdjęcia i na stronie „Najlepszy skład”.

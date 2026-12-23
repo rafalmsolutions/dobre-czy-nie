@@ -395,9 +395,9 @@ const CUSTOM_MAX = 20;
 /* Wersja D: cele to tylko skróty. Każdy cel zaznacza pozycje na liście „Pilnuję” (WATCH), a liczy się wyłącznie ta lista.
    Dzięki temu cukier, sól czy tłuszcze ustawia się w jednym miejscu i zawsze liczy tak samo. */
 const GOALS = [
-  { key: 'sugar', label: 'Mniej cukru (także przy cukrzycy)', watch: ['sugar'] },
-  { key: 'heart', label: 'Serce i cholesterol', watch: ['satfat', 'salt'] },
-  { key: 'pressure', label: 'Ciśnienie', watch: ['salt'] },
+  { key: 'sugar', label: 'Mniej cukru', watch: ['sugar'] },
+  { key: 'heart', label: 'Lepsze tłuszcze i mniej soli', watch: ['satfat', 'salt'] },
+  { key: 'pressure', label: 'Mniej soli', watch: ['salt'] },
   { key: 'weight', label: 'Waga', watch: ['kcal', 'sugar'] },
   { key: 'muscle', label: 'Mięśnie', watch: ['protein'] },
   { key: 'digestion', label: 'Trawienie', watch: ['fiber'] },
@@ -405,9 +405,9 @@ const GOALS = [
   { key: 'healthy', label: 'Po prostu zdrowiej', watch: [], general: true }
 ];
 const GOAL_TILES = {
-  sugar: { label: 'Mniej cukru', hint: 'także przy cukrzycy', icon: 'sugar' },
-  heart: { label: 'Serce', hint: 'cholesterol, tłuszcze', icon: 'heart' },
-  pressure: { label: 'Ciśnienie', hint: 'mniej soli', icon: 'pressure' },
+  sugar: { label: 'Mniej cukru', hint: 'słodkie produkty', icon: 'sugar' },
+  heart: { label: 'Lepsze tłuszcze', hint: 'i mniej soli', icon: 'heart' },
+  pressure: { label: 'Mniej soli', hint: 'słone produkty', icon: 'pressure' },
   weight: { label: 'Waga', hint: 'kalorie i cukier', icon: 'weight' },
   muscle: { label: 'Mięśnie', hint: 'więcej białka', icon: 'protein' },
   digestion: { label: 'Trawienie', hint: 'więcej błonnika', icon: 'fiber' },
@@ -434,6 +434,16 @@ const WATCH = [
   { key: 'fiber', label: 'Błonnik (więcej)', kind: 'more', icon: 'fiber' }
 ];
 const WATCH_MAX = 6;
+/* 4.3.0 „Zdrowie i potrzeby”: gotowe zestawy. Jedno stuknięcie zaznacza kilka pozycji WATCH („mniej”) i PLUS („warto wybierać”).
+   Nazwy mówią o jedzeniu, nigdy o chorobie: o tym, czy aplikacja jest wyrobem medycznym, decyduje jej przeznaczenie (MDR, MDCG 2019-11). Nie dopisywać tu nazw chorób bez rozmowy z prawnikiem. */
+const NEEDS = [
+  { key: 'three', label: 'Mniej soli, cukru i tłuszczu nasyconego', hint: 'wszystko naraz', watch: ['salt', 'satfat', 'sugar'], plus: ['grain', 'fish', 'oil', 'nuts', 'beans'] },
+  { key: 'salt', label: 'Mniej soli', watch: ['salt'], plus: ['grain', 'beans', 'nuts'] },
+  { key: 'fat', label: 'Lepsze tłuszcze', hint: 'mniej nasyconych, więcej roślinnych i z ryb', watch: ['satfat'], plus: ['oil', 'fish', 'nuts', 'grain', 'beans'] },
+  { key: 'sugar', label: 'Mniej cukru, więcej błonnika', watch: ['sugar'], plus: ['fiber', 'grain', 'beans'] },
+  { key: 'fiber', label: 'Więcej błonnika', watch: ['fiber'], plus: ['grain', 'beans'] }
+];
+const PLUS = { grain: 'pełne ziarno', fiber: 'błonnik', beans: 'fasola, soczewica, groch', fish: 'ryby', oil: 'oliwa, olej rzepakowy i lniany', nuts: 'orzechy bez dodatku soli' };
 const GOALS_MAX = 3;
 const IRON_FOOD_WORDS = { prefix: ['watrob', 'wolow', 'soczewic', 'ciecierzyc', 'fasol', 'szpinak', 'kasza gryczana', 'kaszy gryczanej', 'pestki dyni', 'amarantus', 'komos', 'quinoa', 'natka pietruszki'] };
 const CHOLESTEROL_PLUS_WORDS = { prefix: ['owsian', 'owies', 'beta glukan', 'betaglukan', 'sterol', 'stanol'] };

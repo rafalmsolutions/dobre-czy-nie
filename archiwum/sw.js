@@ -1,5 +1,5 @@
 /* Dobre czy nie? 1.0 – service worker: aplikacja działa i otwiera się szybko także przy słabym zasięgu w sklepie. */
-const VERSION = 'dcn-arch-1.1.6'; // archiwum: dawna główna aplikacja (do 20.10.2026)
+const VERSION = 'dcn-arch-1.1.7'; // archiwum: dawna główna aplikacja (do 20.10.2026)
 const SHELL = ['./', 'index.html', 'styles.css', 'config.js', 'data.js', 'core.js', 'game.js', 'shelf.js', 'art.js',
   'ui-base.js', 'ui-home.js', 'ui-product.js', 'ui-shelves.js', 'ui-progress.js', 'ui-complete.js', 'ui-main.js',
   '../config/points-rules.json', '../config/levels.json', '../config/achievements.json', '../config/weekly-challenges.json',
