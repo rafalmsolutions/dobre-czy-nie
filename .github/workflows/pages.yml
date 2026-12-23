@@ -43,6 +43,7 @@ jobs:
           node tests/worker-test.mjs
           node tests/worker-disc-test.mjs
           node tests/pages-test.cjs
+          node tests/sklad-test.cjs
 
       - name: Ostatnia udana kopia danych (zapas, gdy Open Food Facts nie odpowiada)
         uses: actions/cache/restore@v4
@@ -75,6 +76,7 @@ jobs:
           rsync -a --exclude '.git*' --exclude tests --exclude scripts --exclude worker --exclude android --exclude datacache --exclude site --exclude README.md --exclude CLAUDE.md --exclude docs ./ site/
           cp -r datacache site/data
           node scripts/build_pages.cjs --data site/data --out site
+          rm -f site/data/sklady.json  # teksty składów są potrzebne tylko do zbudowania stron
           du -sh site site/data
           find site -type f | wc -l
 

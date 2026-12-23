@@ -2,7 +2,7 @@
    Dostaje gotowe liczby (widok półki) z scripts/build_pages.cjs:
    { slug, label, group, key, n, sample, good, v:[4 procenty], drinks, issues:[{pct,label,tip}], top:[{code,name,brand,qty,sugars,salt,protein,adds,score,image}], medSugar } */
 const fs = require('fs'), path = require('path');
-const W = require('./wyglad.cjs');
+const W = require('./wyglad.cjs'), ING = require('./polka-skladniki.cjs');
 const { esc, nb, shape, faqHtml, end } = W;
 const app = fs.readFileSync(path.join(__dirname, '..', 'app', 'ui-n.js'), 'utf8');
 const ART = require('vm').runInNewContext('(' + app.match(/const ART = (\{.*?\});/s)[1] + ')');
@@ -13,9 +13,9 @@ const GROUPS = [['dairy', 'Nabiał'], ['breakfast', 'Śniadanie'], ['meat', 'Mi�
 /* Alkoholu nie oceniamy na stronie (zasada z CLAUDE.md: bez nagród za alkohol). */
 const SKIP = new Set(['en:beers']);
 /* Produkt z innej półki, który w bazie trafił do tej kategorii. */
-const WRONG = { 'en:cheeses': /skyr|jogurt|yog/i, 'en:nuts': /płatk|platk|owsian|musli|granol|baton/i, 'en:breads': /tarta/i, 'en:chocolates': /cacao|kakao/i, 'en:prepared-meats': /sałatk/i,
-  'en:butters': /orzech/i, 'en:dairy-desserts': /twar[oó]g|skyr|jogurt (naturalny|typu)/i, 'en:sauces': /hummus/i, 'en:sweet-spreads': /dżem|\bmus\b|kakao|galaretk|frulove|powid|konfitur|kapust|wiśnia|owocow/i, 'en:mueslis': /^mus\b|^drugie śniadanie/i,
-  'en:legumes': /orzesz|fasolka szparag/i, 'en:soups': /passata/i, 'en:meals': /^(kuskus|couscous|pierogi)/i, 'en:creams': /bita śmietana/i, 'en:salty-snacks': /^original$/i, 'en:sodas': /yerbata/i };
+const WRONG = { 'en:milks': /bita śmietana|nie mleko|shake|serek|maślank|buttermilk/i, 'en:cheeses': /skyr|jogurt|yog/i, 'en:nuts': /płatk|platk|owsian|musli|granol|baton/i, 'en:breads': /tarta|paluszk|krakers/i, 'en:pastas': /sambal|gnocchi|nudle|zup[ay]/i, 'en:vegetable-oils': /orzesz/i, 'en:chocolates': /cacao|kakao/i, 'en:prepared-meats': /sałatk/i,
+  'en:butters': /orzech/i, 'en:dairy-desserts': /twar[oó]g|skyr|jogurt (naturalny|typu)/i, 'en:sauces': /hummus/i, 'en:sweet-spreads': /dżem|\bjam\b|\bmus\b|kakao|galaretk|frulove|powid|konfitur|kapust|wiśnia|owocow/i, 'en:mueslis': /^mus\b|^drugie śniadanie/i,
+  'en:legumes': /orzesz|carmelove|mieszanka student|migdał|rodzynk|fasolka szparag/i, 'en:soups': /passata/i, 'en:meals': /^(kuskus|couscous|pierogi)/i, 'en:creams': /bita śmietana/i, 'en:salty-snacks': /^original$/i, 'en:sodas': /yerbata/i };
 /* W napojach gazowanych „najlepszy” nie może mieć tyle cukru co zwykła cola. */
 const MAX_SUGAR = { 'en:sodas': 5 };
 const FOREIGN = /[éèêëàâäçîïôöûùüßñåøæœčěřšžýáíůú]|[\u0400-\u04FF]/i;
@@ -25,6 +25,7 @@ const NEED_SUGAR = new Set(['en:yogurts', 'en:milks', 'en:quarks', 'en:dairy-des
 const SWEET = new Set(['en:candies', 'en:ice-creams', 'en:biscuits', 'en:chocolates', 'en:jams', 'en:sweet-spreads', 'en:sodas', 'en:dried-fruits']);
 /** Czy produkt może stać na liście najlepszych: polska nazwa, właściwa półka, wartości możliwe w tej kategorii. */
 const okName = (key, p) => !!p.name && !FOREIGN.test(p.name) && !FOREIGN_W.test(p.name) && !/\*{2}/.test(p.name) && !(WRONG[key] && WRONG[key].test(p.name));
+const wrongShelf = (key, name) => !!(WRONG[key] && WRONG[key].test(name));
 const okData = (key, group, p) => !(SWEET.has(key) && p.sugars == null) && !(key === 'en:chocolates' && p.sugars < 3 && !/bez (dodatku )?cukr/i.test(p.name)) && !(key === 'en:dried-fruits' && p.sugars != null && p.sugars < 10) && !(NEED_SUGAR.has(key) && p.sugars === 0) && !(group === 'meat' && key !== 'en:fishes' && key !== 'en:fresh-meats' && p.salt === 0);
 /** Najlepszy skład nie może oznaczać „dużo cukru”. Gdy na półce prawie nic innego nie ma, zostaje pierwotna lista. */
 function pickTop(key, group, list, hiSugar, max) {
@@ -89,6 +90,7 @@ function shelfBody(k, all, day) {
   const others = all.filter(x => x !== k && x.group === k.group).sort((a, b) => b.good - a.good).slice(0, 6);
   const faq = [
     best && [`Który produkt z kategorii „${k.label}” ma najlepszy skład?`, `W naszej kopii bazy najwyżej jest ${esc(best.name)}${best.brand ? ` (${esc(best.brand)})` : ''}: ${best.score} na 100. ${k.top.filter(p => p.score === best.score).length > 1 ? 'Tyle samo mają też inne produkty z listy. Wyżej stoi ten, który ludzie częściej skanują.' : ''}`],
+    ING.faq(k),
     ['Ile produktów z tej półki ma dobrą ocenę?', `${k.good}% z ${k.n} ocenionych produktów ma co najmniej 50 na 100.`],
     k.medSugar != null && ['Ile cukru mają te produkty?', `Połowa ocenionych produktów ma najwyżej ${num(k.medSugar)} g cukrów w ${unit}.`],
     ['Czy ta lista uwzględnia alergie?', 'Nie. To ogólna ocena składu, taka sama dla wszystkich. W aplikacji ta sama półka jest ułożona dla Twojej rodziny: produkty z alergenami trafiają na koniec, z podanym powodem. Przy alergii zawsze sprawdź etykietę.'],
@@ -102,11 +104,11 @@ function shelfBody(k, all, day) {
 <div class="po">${k.top.slice(0, 3).map(prod).join('')}</div></section>
 ${rest.length ? `<section class="sec"><h2 class="md">Kolejne na liście</h2><ol class="rs" start="4">${rest.map(p => `<li><a href="/app/#/p/${esc(p.code)}">${pic(k, p)}<span><b>${nb(esc(p.name))}</b>${esc(who(p))}</span><span>${facts(p, unit)}</span><span class="s">${p.score}</span></a></li>`).join('')}</ol>
 <p class="ps">${nb('Ocena od 0 do 100 jest ogólna, bez alergii. Przy równej ocenie wyżej jest produkt częściej skanowany.')} <a href="/jak-liczymy/">Jak liczymy ocenę</a></p></section>` : ''}
-<section class="sec"><h2 class="md">Jak wypada cała półka</h2><div class="vd">${k.v.map((x, i) => x ? `<div style="--w:${x};--c:${COL[i]}"><span>${LAB[i]}</span><b>${x}%</b></div>` : '').join('')}</div></section>
+${ING.section(k)}<section class="sec"><h2 class="md">Jak wypada cała półka</h2><div class="vd">${k.v.map((x, i) => x ? `<div style="--w:${x};--c:${COL[i]}"><span>${LAB[i]}</span><b>${x}%</b></div>` : '').join('')}</div></section>
 ${k.issues.length ? `<section class="sec"><h2 class="md">Na co patrzeć na etykiecie</h2><div class="ti">${k.issues.map(i => `<div><b>${i.pct}%</b><h3>${nb(esc('ma ' + i.label))}</h3><p>${nb(esc(i.tip))}</p></div>`).join('')}</div></section>` : ''}
 <section class="sec faq"><h2>Pytania</h2>${faqHtml(faq)}</section>
 ${others.length ? `<section class="sec"><h2 class="md">Podobne półki</h2><div class="tw">${others.map(shelf).join('')}</div></section>` : ''}
 <p class="ps">Dane: <a href="https://pl.openfoodfacts.org/">Open Food Facts</a>, kopia z ${day}. Zdjęcia: Open Food Facts (CC BY-SA). ${nb('Dane mogą zawierać błędy, dlatego sprawdź też etykietę. Kolejność zależy tylko od oceny składu, nikt za nią nie płaci.')}</p>
 ${end('Sprawdź to, co masz w koszyku.', 'Skanuj', '/app/')}`;
 }
-module.exports = { SKIP, pickTop, calm, brandName, INDEX_CSS, SHELF_CSS, indexBody, shelfBody, LAB };
+module.exports = { SKIP, okName, wrongShelf, pickTop, calm, brandName, INDEX_CSS, SHELF_CSS, indexBody, shelfBody, LAB };

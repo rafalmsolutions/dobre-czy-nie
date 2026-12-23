@@ -169,6 +169,16 @@ for tags_, want in [(['en:skimmed-milk'], ['en:milk']), (['pl:maslo-ekstra'], ['
 t('alergeny ze składników: nie kasują zaznaczonych', al('en:milk', allergens_tags=['en:soybeans', 'en:milk']) == ['en:soybeans', 'en:milk'])
 t('skład: nowa nazwa pola stanów', ing(states_tags=None, states=['en:ingredients-completed']) == 1)
 t('meta: liczby składów', 0 < meta['ingOk'] < meta['products'] and meta['allergensNoIng'] == meta['products'] - meta['ingOk'], (meta.get('ingOk'), meta.get('allergensNoIng')))
+# Teksty składów na strony półek: tylko pełny polski skład, tylko półki ze sklepu.
+pi = lambda p, **h: B.polish_ingredients(h, p)
+t('tekst składu: polski', pi({'ing_ok': 1}, ingredients_text_pl='mleko, sól', lang='pl') == 'mleko, sól')
+t('tekst składu: bez pełnego składu nic', pi({}, ingredients_text_pl='mleko') == '')
+t('tekst składu: obcy język nic', pi({'ing_ok': 1}, ingredients_text='milk, salt', lang='en') == '')
+t('półki ze sklepu', 'en:milks' in B.shop_categories() and len(B.shop_categories()) >= 40, len(B.shop_categories()))
+o2 = tempfile.mkdtemp(); mp = {str(5900000000000 + i): {'code': str(5900000000000 + i), 'product_name': 'x', 'categories_hierarchy': ['en:milks'], 'nutriments': {}} for i in range(6)}
+B.build(mp, {}, o2, log=lambda *a: None, texts={'5900000000001': 'mleko', '5900000000099': 'spoza półek'})
+t('sklady.json: tylko produkty z półek', json.load(open(os.path.join(o2, 'sklady.json'), encoding='utf-8')) == {'5900000000001': 'mleko'})
+shutil.rmtree(o2)
 # Pusta wyszukiwarka nie może opublikować pustej kopii.
 saved = DB[:]; DB.clear()
 rc2 = B.main(['--out', tempfile.mkdtemp(), '--base', f'http://127.0.0.1:{srv.server_port}/search', '--pause', '0', '--prev-hist', '', '--hist-url', ''])

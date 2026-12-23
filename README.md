@@ -10,6 +10,8 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - **Przenosiny 22.10.2026:** dane w telefonie zostają (ta sama domena). Stare linki `lupka.app/#/p/…` (i inne ekrany aplikacji) oraz zainstalowana aplikacja (start w „/”) przenoszą do `/app/` (skrypt na stronie).
   Stary service worker z „/” zastępuje `sw.js` w katalogu głównym, który czyści pamięć „dcn-d-…” i wyrejestrowuje się. `/d/` i `/strona/` przekierowują.
 - Wspólne dla aplikacji i archiwum: kopia bazy `data/` (budowana w GitHub Actions) i pliki `config/` w katalogu głównym (aplikacja czyta `../data/`, `../config/`).
+- **„Ile składników” na półkach (23.12.2026):** `scripts/sklad.cjs` liczy składniki z polskiego tekstu składu (testy: `tests/sklad-test.cjs`), `scripts/polka-skladniki.cjs` rysuje tę część strony.
+  Teksty zapisuje `build_data.py` w `sklady.json` tylko na czas budowania; przed publikacją plik jest usuwany. Półka bez wystarczających danych nie ma tej części.
 - Service worker aplikacji (`app/sw.js`, pamięć `lupka-…`, zdjęcia `dcn-img`, szczegóły `dcn-pdet`) czyści stare „dcn-…” i „lupka-…”, nie rusza archiwum (`dcn-arch-…`).
 - Statystyki GoatCounter: ekrany aplikacji mają ścieżki `/d/…`, zdarzenia przedrostek `d-`; archiwum `/archiwum/…` i `arch-`.
 - Testerzy: link `lupka.app/app/?t=imie` zapisuje znacznik testera (dopisywany do uwag i zgłoszeń, raz dziennie zdarzenie `d-tester-imie`).

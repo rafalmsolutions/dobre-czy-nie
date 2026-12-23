@@ -1,0 +1,30 @@
+/* Liczenie składników na stronach półek (scripts/sklad.cjs). Prawdziwe teksty z bazy, 12.2026. */
+const { parse } = require('../scripts/sklad.cjs'); let ok = 0, bad = 0;
+const t = (text, want) => { const r = parse(text), got = r && r.items.map(x => x.n + (x.k ? '|' + x.k : '')).join(', '); if (got === want) ok++; else { bad++; console.log('✗', text.slice(0, 70), '\n   jest:  ', got, '\n   ma być:', want); } };
+t('_Mleko_ UHT. Zawartość tłuszczu 1,5%.', 'mleko');
+t('_Mleko_ pasteryzowane, mikrofiltrowane, świeże.', 'mleko');
+t('_Mleko_, enzym: laktaza,', 'mleko, laktaza');
+t('mleko, cukier (sacharoza) 44,5%, laktoza.', 'mleko, cukier|c, laktoza|c');
+t('Mleko, cukier, 1,5 % kakao o obniżonej zawartości tłuszczu, stabilizator: karagen, aromat naturalny.', 'mleko, cukier|c, kakao o obniżonej zawartości tłuszczu, karagen|d, aromat naturalny');
+t('_Mleko_, stabilizatory (fosforany sodu, cytryniany sodu).', 'mleko, fosforany sodu|d, cytryniany sodu|d');
+t('Mleko pasteryzowane, żywe kultury bakterii jogurtowych: Streptococcus thermophilus, Lactobacillus bulgaricus.', 'mleko, kultury bakterii');
+t('Mleko pasteryzowane, owoce 8% (nektarynka 5,5 %, przecier maliny 2,5 %), cukier, naturalny aromat, koncentrat z marchwi, żywe kultury bakterii jogurtowych', 'mleko, nektarynka, przecier maliny, cukier|c, naturalny aromat, koncentrat z marchwi, kultury bakterii');
+t('Mąka pszenna, woda, drożdże, sól. Może zawierać sezam, soję.', 'mąka pszenna, woda, drożdże, sól');
+t('cukier, tłuszcz kakaowy, miazga kakaowa, emulgator: lecytyny (z soi), aromat. Masa kakaowa minimum 50%', 'cukier|c, tłuszcz kakaowy, miazga kakaowa, lecytyny|d, aromat');
+t('Pomidory (190 g na 100 g ketchupu), cukier, ocet, sól', 'pomidory, cukier|c, ocet, sól');
+t('mięso wieprzowe z szynki 93%, sól, stabilizator: trifosforany; przeciwutleniacz: askorbinian sodu; substancja konserwująca: azotyn sodu', 'mięso wieprzowe z szynki, sól, trifosforany|d, askorbinian sodu|d, azotyn sodu|d');
+t('Brak szczegółów na opakowaniu. Zawartość soli wynika', null);
+t('Składniki: a. Składniki: b', null);
+t('100% orzeszki ziemne', 'orzeszki ziemne');
+t('KLUSKI (85,0%) [mąka pszenna, oleje roślinne (palmowy, słonecznikowy)], sól', 'mąka pszenna, olej palmowy, olej słonecznikowy, sól');
+t('woda, cukier, barwnik: e 150d; aromat', 'woda, cukier|c, E150d|d, aromat');
+t('Owoce, cukier, substancja żelująca - pektyny', 'owoce, cukier|c, pektyny|d');
+/* Półka: liczby zgadzają się z danymi, a przykłady rosną. */
+const { shelfIngredients } = require('../scripts/sklad.cjs');
+const row = (i, text) => ({ code: String(5900000000000 + i), name: 'Produkt ' + i, brand: 'Marka ' + i, scans: 100 - i, show: true, text });
+const g = shelfIngredients([...Array.from({ length: 20 }, (_, i) => row(i, 'mleko')), row(20, 'mleko, cukier'), row(21, 'mleko, cukier, kakao'), row(22, 'mleko, cukier, kakao, sól'), row(23, 'brak szczegółów')]);
+const is = (n, c) => { if (c) ok++; else { bad++; console.log('✗', n); } };
+is('20 z 23 ma jeden składnik: mleko', g.N === 23 && g.few === 20 && g.short === 1 && g.same.join() === 'mleko');
+is('przykłady 1, 2, 3, 4', g.rows.map(r => r.n).join() === '1,2,3,4');
+is('za mało danych: bez tej części', shelfIngredients([row(1, 'mleko')]) === null);
+console.log(`sklad: ${ok} OK, ${bad} błędów`); process.exit(bad ? 1 : 0);

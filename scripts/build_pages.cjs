@@ -15,13 +15,13 @@ const ROOT = path.join(__dirname, '..');
 const DATA = arg('data', path.join(ROOT, 'data'));
 const OUT = arg('out', ROOT);
 const BASE = 'https://lupka.app';
-const W = require('./wyglad.cjs'), K = require('./kategorie.cjs');
+const W = require('./wyglad.cjs'), K = require('./kategorie.cjs'), S = require('./sklad.cjs'), ING = require('./polka-skladniki.cjs');
 
 /* ---------- Logika aplikacji (te same pliki co w telefonie) ---------- */
 const ctx = { console, Intl, URL };
 vm.createContext(ctx);
 for (const f of ['data.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, 'app', f), 'utf8').replace(/^'use strict';/m, ''), ctx, { filename: f });
-const C = vm.runInContext(`({ normalizeProduct, analyze, grade, nutrientLevel, foodScore, personalMatch, SHOP_CATEGORIES, ADDITIVES, INCI, WATCH, PROFILE_OPTIONS,
+const C = vm.runInContext(`({ normalizeProduct, analyze, grade, nutrientLevel, foodScore, personalMatch, ingredientsState, SHOP_CATEGORIES, ADDITIVES, INCI, WATCH, PROFILE_OPTIONS,
   NUTRI_POINTS, NOVA_POINTS, ADD_PENALTY, CAP_CODES: [...CAP_CODES], CAP_SCORE, SIMPLE_FLOOR, METHOD_VERSION, THRESH, KCAL_T, WATCH_FX, WATCH_CAP, LIMIT_CAP, MATCH_FLOOR,
   MIN_SAMPLE, ALT_MIN_GAIN, SOURCES })`, ctx);
 const albumSrc = fs.readFileSync(path.join(ROOT, 'app', 'ui-album.js'), 'utf8');
@@ -296,6 +296,9 @@ const ISSUES = [
   { key: 'nova', test: r => Number(r.pr.nova) === 4, label: () => 'mocne przetworzenie (NOVA 4)', tip: 'nova12' },
   { key: 'palm', test: r => (r.pr.analysis || []).includes('en:palm-oil') || /palmow/i.test(r.pr.ingredients || ''), label: () => 'olej palmowy w składzie', tip: 'nopalm' }
 ];
+/* Teksty składów służą tylko do budowania stron i nie są publikowane. Na półkach z NO_ING liczba składników nic nie mówi. */
+const SKLADY = fs.existsSync(path.join(DATA, 'sklady.json')) ? JSON.parse(fs.readFileSync(path.join(DATA, 'sklady.json'), 'utf8')) : {};
+const NO_ING = new Set(['en:waters', 'en:teas', 'en:eggs', 'en:fruits', 'en:vegetables', 'en:fresh-fruits', 'en:fresh-vegetables', 'en:fresh-meats']);
 function loadCategory(c) {
   const f = path.join(DATA, 'c', c.key.replace(':', '_') + '.json');
   if (!fs.existsSync(f)) return null;
@@ -313,14 +316,16 @@ function loadCategory(c) {
   const issues = ISSUES.map(i => ({ ...i, n: scored.filter(i.test).length })).filter(i => i.n / scored.length >= 0.15).sort((a, b) => b.n - a.n).slice(0, 3);
   const med = k => { const xs = scored.map(r => r.pr.nutriments[k]).filter(x => x != null).sort((a, b) => a - b); return xs.length >= 5 ? xs[Math.floor(xs.length / 2)] : null; };
   const n = scored.length;
-  return { slug: slug(c.label), label: c.label, group: c.group, key: c.key, n, sample: all.length, good: pctOf(v[0] + v[1], n), v: v.map(x => pctOf(x, n)), drinks,
+  const ing = NO_ING.has(c.key) ? null : S.shelfIngredients(all.filter(r => SKLADY[r.pr.code] && C.ingredientsState(SKLADY[r.pr.code]) !== 'foreign' && !K.wrongShelf(c.key, r.pr.name)).map(r => { const name = K.calm(r.pr.name), brand = K.brandName(r.pr.brand);
+    return { code: r.pr.code, name, brand, scans: r.scans, text: SKLADY[r.pr.code], show: !!brand && K.okName(c.key, { name }) && looksPolish(name) }; }));
+  return { ing, slug: slug(c.label), label: c.label, group: c.group, key: c.key, n, sample: all.length, good: pctOf(v[0] + v[1], n), v: v.map(x => pctOf(x, n)), drinks,
     issues: issues.map(i => ({ pct: pctOf(i.n, n), label: i.label(drinks), tip: LABEL_TIP[i.tip] || '' })), top, medSugar: med('sugars') };
 }
 const nProd = n => `${n} ${n === 1 ? 'produkt' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? 'produkty' : 'produktów'}`;
 function categoryPage(k, all) {
   const when = monthPl(BUILT);
   return page({
-    path: `/kategorie/${k.slug}/`, title: `${k.label}: które wybrać? Najlepszy skład (${when}) – Lupka`, css: K.SHELF_CSS, raw: K.shelfBody(k, all, dayPl(BUILT)),
+    path: `/kategorie/${k.slug}/`, title: `${k.label}: które wybrać? Najlepszy skład (${when}) – Lupka`, css: K.SHELF_CSS + (k.ing ? ING.CSS : ''), raw: K.shelfBody(k, all, dayPl(BUILT)),
     desc: `${k.label} z najlepszym składem według Lupki (${when}). Porównaliśmy ${nProd(k.n)} z polskich sklepów: cukier, sól, dodatki. ${k.good}% ma dobrą ocenę.`,
     crumbs: [['/', 'Lupka'], ['/kategorie/', 'Najlepszy skład'], [`/kategorie/${k.slug}/`, k.label]],
     ld: [ORG, { '@type': 'ItemList', name: `${k.label} z najlepszym składem`, numberOfItems: k.top.length, itemListOrder: 'https://schema.org/ItemListOrderDescending',
