@@ -102,7 +102,7 @@
     N.screen('scr-list', 'list|' + c.key, `<div class="n-top">${UP}<div><h1>${esc(c.label)}</h1><p>najlepsze ${A.family.length ? 'dla Was' : 'dla Ciebie'}</p></div></div>
       <div class="n-quick n-tabs1" role="group" aria-label="${esc(g.label)}">${sibs.map(x => `<button type="button" data-x="lcat" data-id="${x.key}" aria-pressed="${x.key === c.key}">${esc(x.label)}</button>`).join('')}</div>
       ${st.length ? `<div class="n-quick" role="group" aria-label="Sklep"><button type="button" data-x="lstore" data-id="" aria-pressed="${!only}">Każdy sklep</button>${st.map(k => `<button type="button" data-x="lstore" data-id="${esc(k)}" aria-pressed="${only === k}">${esc(A.storeLabel(k))}</button>`).join('')}</div>` : ''}${body}`);
-    const on = document.querySelector('.n-tabs1 [aria-pressed=true]'); if (on) { const b = on.getBoundingClientRect(), w = on.parentElement; w.scrollLeft += b.left - (innerWidth - b.width) / 2; }
+    const on = document.querySelector('.n-tabs1 [aria-pressed=true]'); if (on) { const b = on.getBoundingClientRect(), w = on.parentElement; w.scrollBy({ left: b.left - (innerWidth - b.width) / 2, behavior: still() ? 'auto' : 'smooth' }); }
   }
   /* Pierwszy na liście = nasz wybór: większy, z oceną i przyciskiem. */
   function bigRow(x) { const p = x.pr, on = onList(p.code), s = x.b.k === 'plain' ? '' : sym(x.b.k, x.b.seen);
@@ -113,38 +113,73 @@
   act.lmore = () => { more = true; drawList(shown.c, shown.d); }; act.lagain = () => A.render();
 
   /* ---------- Porównanie ----------
-     Najpierw odpowiedź („Lepszy: …”), potem dlaczego: każda osoba (albo każdy powód) w jednym wierszu, obok siebie. */
+     4.0.3: jedna kolumna = jeden produkt, od zdjęcia w dół. W każdym wierszu ta sama cecha dla wszystkich produktów, nigdy „sól?” obok „błonnik?”.
+     Najpierw osoby z wykluczeniami, potem liczby na 100 g. „Mniej” (albo „więcej”) tylko, gdy różnica coś znaczy: 0,9 i 0,2 g to po prostu mało. */
   const short = n => { const w = N.nm(n || 'Produkt').split(/\s+/); let s = w[0]; for (let i = 1; i < w.length && (s + ' ' + w[i]).length <= 20; i++) s += ' ' + w[i]; return s.replace(/\s+(z|i|w|na|do|o|bez)$/i, ''); };
-  const cell = r => r ? `<span class="nc nr-${r.k}">${r.k === 'plain' ? '' : sym(r.k)}<span>${esc(r.why)}</span></span>` : '<span class="nc nr-plain"><span>nie dotyczy</span></span>';
+  const NUM = { sugar: ['Cukier', 'cukru', 'sugars'], satfat: ['Tłuszcz nasycony', 'tłuszczu nasyconego', 'sat'], salt: ['Sól', 'soli', 'salt'], kcal: ['Kalorie', 'kalorii', 'kcal'], carbs: ['Węglowodany', 'węglowodanów', 'carbs'], fiber: ['Błonnik', 'błonnika', 'fiber'], protein: ['Białko', 'białka', 'proteins'] };
+  const LV = { high: 'dużo', mid: 'średnio', low: 'mało' }, num1 = v => String(v < 1 ? Math.round(v * 100) / 100 : Math.round(v * 10) / 10).replace('.', ',');
+  /* Wykluczenia jednej osoby w jednym produkcie: nazwa tego, o co chodzi, i co o tym wiemy. */
+  function exCell(x, p, me) {
+    const rs = p ? p.rs.filter(r => !r.watch && r.t !== 'Skład') : []; if (!rs.length) return null;
+    const t = rs[0], same = rs.filter(r => r.k === t.k && !!r.al === !!t.al), nm = N.h.few(uniq(same.map(r => r.t)).map((v, i) => i ? low(v) : v), 2), one = same.length === 1;
+    if (t.k === 'no') return { k: 'no', b: nm, s: one && low(t.why) !== low(t.t) ? t.why : 'jest w składzie' };
+    if (t.k === 'trace') return { k: 'trace', b: nm, s: 'możliwe ślady' };
+    if (t.k === 'unk') return { k: 'unk', b: nm + '?', s: x.b.t === 'nie znamy składu' ? 'nie znamy składu' : 'nie wiemy' };
+    if (t.k === 'ask') return { k: 'ask', b: 'Nie widać ' + N.h.few(uniq(same.map(r => r.gen)), 2), s: x.b.seen ? 'etykieta sprawdzona' : 'sprawdź etykietę' };
+    return { k: t.k, b: cap(and(uniq(same.map(r => r.why)).slice(0, 2))), s: t.k === 'soft' ? (me ? 'tego nie chcesz' : 'tego nie chce') : '' };
+  }
+  const exHtml = c => c ? `<span class="nc nr-${c.k}">${sym(c.k)}<span><b>${esc(c.b)}</b>${c.s ? `<small>${esc(c.s)}</small>` : ''}</span></span>` : '<span class="nc nr-plain"><span>nie dotyczy</span></span>';
+  /* Kto wygrywa w wierszu: numer kolumny albo -1, gdy różnica jest za mała albo czegoś nie wiemy. */
+  function winner(vals, lv, more) {
+    if (vals.some(v => v == null)) return -1; const s = vals.map((v, i) => ({ v, i })).sort((a, b) => more ? b.v - a.v : a.v - b.v), hi = Math.max(s[0].v, s[1].v), lo = Math.min(s[0].v, s[1].v);
+    if (!more && lv.every(x => x === 'low')) return -1; if (more && lv[s[0].i] === 'low') return -1; return hi >= lo * 1.33 && hi - lo > 0.1 ? s[0].i : -1;
+  }
   function drawCmp() {
     const l = A.cmp.map(x => { const an = analyze(x.p); return { pr: x.p, an, b: N.brief(x.p, an) }; }), n = l.length;
     const top = (h, s) => `<div class="n-top">${UP}<div><h1>${esc(h)}</h1>${s ? `<p>${esc(s)}</p>` : ''}</div></div>`;
-    const card = (x, best) => `<div class="n-cmpc nr-${x.b.k}${best ? ' best' : ''}"><button type="button" data-x="see" data-id="${esc(x.pr.code)}">${pic(x.pr)}<b>${esc(short(x.pr.name))}</b></button><button class="n-round" type="button" data-x="cmpdel" data-id="${esc(x.pr.code)}" aria-label="Usuń z porównania: ${esc(x.pr.name)}">${ic(X)}</button></div>`;
+    const card = x => `<div class="n-cmpc nr-${x.b.k}"><button type="button" data-x="see" data-id="${esc(x.pr.code)}">${pic(x.pr)}<b>${esc(short(x.pr.name))}</b></button><button class="n-round" type="button" data-x="cmpdel" data-id="${esc(x.pr.code)}" aria-label="Usuń z porównania: ${esc(x.pr.name)}">${ic(X)}</button></div>`;
     const addc = `<button class="n-cmpadd" type="button" data-x="cmpscan"><svg aria-hidden="true"><use href="#i-scan"/></svg><b>${n ? 'Zeskanuj drugi' : 'Zeskanuj pierwszy'}</b></button>`;
     if (n < 2) {
       const cache = A.store.get('cache', {}) || {}, key = n ? A.prodCatKey(l[0].pr) : '', h = (A.store.get('history', []) || []).map(x => cache[x.code] && cache[x.code].p).filter(p => p && p.kind !== 'cosmetic' && !A.inCmp(p.code));
       const near = h.filter(p => key && A.prodCatKey(p) === key), pick = N.rate((near.length ? near : h).slice(0, 5)).sort(order); pool = pick.concat(pool);
       N.screen('scr-compare', 'cmp', `${top('Porównaj', n ? 'z czym?' : 'dwa albo trzy produkty')}<div class="n-cmps">${n ? card(l[0]) : ''}${addc}</div>${pick.length ? `<h2 class="n-h2">${near.length ? 'Podobne z ostatnich' : 'Z ostatnio sprawdzonych'}</h2><ul class="n-list">${pick.map(x => row(x, { right: N.rowBtn('cmpadd', x.pr.code, PLUS, 'Porównaj: ' + x.pr.name) })).join('')}</ul>` : ''}<div class="n-foot">${foot2('')}</div>`, { nav: false, cls: 'n-plain' }); return;
     }
-    const s = l.map((x, i) => ({ x, i })).sort((a, b) => order(a.x, b.x)), a = s[0].x, z = s[1].x, dt = TIER[z.b.k] - TIER[a.b.k], ds = (a.an.score ?? 0) - (z.an.score ?? 0), none = a.b.k === 'no', close = !none && dt === 0 && ds < 10, best = none || close ? null : a;
-    const every = A.family.length && A.activeRows().length > 1;
-    const h = none ? 'Żaden nie pasuje' : close ? 'Podobne' : 'Lepszy: ' + short(a.pr.name), why = none ? cap(a.b.t) : close ? 'Wybierz, co bardziej lubicie.' : dt > 0 ? (a.b.k === 'ask' ? 'Nie widać przeszkód. Sprawdź etykietę.' : every ? 'dla wszystkich' : 'dla Ciebie') : `lepszy skład: ${a.an.score} i ${z.an.score} na 100`;
-    const ppl = l.map(x => N.people({ prod: x.pr, an: x.an })), solo = A.activeRows().length === 1 || noRules(l[0].pr);
-    let rows; if (solo) { const ts = uniq(ppl.flatMap(p => p[0] ? p[0].rs.map(r => r.t) : [])); rows = ts.map(t => ({ t, c: ppl.map(p => { const r = p[0] && p[0].rs.find(y => y.t === t); return r && { k: r.k, why: r.solo || r.why }; }) })); } else rows = A.activeRows().map(r => ({ t: r.id === 'me' ? A.userName() || 'Ty' : r.name, c: ppl.map(p => p.find(y => y.id === r.id)) }));
-    // Wiersz, w którym wszędzie jest to samo „pasuje”, nie pomaga wybrać: pomijamy go.
-    rows = rows.filter(r => r.c.some(Boolean) && !(r.c.every(c => c && c.k === 'yes') && uniq(r.c.map(c => c.why)).length === 1)).sort((p, q) => (new Set(q.c.map(c => c && c.k)).size > 1) - (new Set(p.c.map(c => c && c.k)).size > 1)).slice(0, 7);
-    const NM = [['sugars', 'Cukier'], ['sat', 'Tłuszcz nasycony'], ['salt', 'Sól']], per = l.some(x => x.pr.drink) ? '100 ml' : '100 g', f = v => String(Math.round(v * 10) / 10).replace('.', ',') + '\u00a0g';
-    const bars = A.profile.noScores || solo ? [] : NM.map(([k, t]) => ({ t, v: l.map(x => (x.pr.nutriments || {})[k]) })).filter(r => r.v.every(v => v != null) && Math.max(...r.v) > 0.3 && Math.max(...r.v) >= Math.min(...r.v) * 1.33);
-    const pickd = best || a;
-    N.screen('scr-compare', 'cmp', `${top(h, why)}<div class="n-cmps c${n}">${l.map(x => card(x, x === best)).join('')}</div>
-      <div class="n-cmpt c${n}">${rows.map(r => `<h2>${esc(r.t)}</h2><div>${r.c.map(cell).join('')}</div>`).join('')}</div>
-      ${bars.length ? `<section class="n-card n-bars"><h2>W ${per}</h2>${bars.map(r => `<h3>${esc(r.t)}</h3>${r.v.map((v, i) => `<p><span>${esc(short(l[i].pr.name))}</span><i><u style="width:${Math.max(3, Math.round(v / Math.max(...r.v) * 100))}%"></u></i><b>${f(v)}</b></p>`).join('')}`).join('')}</section>` : ''}
-      ${n < 3 ? btn('', 'Dodaj trzeci', true, ' data-x="cmpscan"') : ''}
-      <div class="n-foot">${foot2(none ? '' : `<button class="n-btn" type="button" data-x="cmptake" data-id="${esc(pickd.pr.code)}"${onList(pickd.pr.code) ? ' disabled' : ''}>${onList(pickd.pr.code) ? 'Na liście' : close ? 'Pierwszy na listę' : 'Lepszy na listę'}</button>`)}</div>`, { nav: false, cls: 'n-plain' });
+    const s = l.map((x, i) => ({ x, i })).sort((a, b) => order(a.x, b.x)), a = s[0].x, z = s[1].x, dt = TIER[z.b.k] - TIER[a.b.k], ds = (a.an.score ?? 0) - (z.an.score ?? 0), none = a.b.k === 'no', close = !none && dt === 0 && ds < 10;
+    const rowsP = A.activeRows(), many = rowsP.length > 1, ppl = l.map(x => N.people({ prod: x.pr, an: x.an }));
+    const ex = rowsP.map(r => ({ t: r.id === 'me' ? (many ? A.userName() || 'Ty' : 'Dla Ciebie') : r.name, c: ppl.map((p, i) => exCell(l[i], p.find(y => y.id === r.id), r.id === 'me')) }))
+      .filter(r => r.c.some(Boolean) && !(r.c.every(c => c && c.k === 'yes') && uniq(r.c.map(c => c.b)).length === 1));
+    const cares = k => rowsP.filter(r => cleanProfile(r.p).watch.includes(k)).map(r => r.id === 'me' ? A.userName() || 'Ty' : r.name), per = l.some(x => x.pr.drink) ? '100 ml' : '100 g', flat = [];
+    const nums = A.profile.noScores ? [] : Object.keys(NUM).map(k => {
+      const who = cares(k); if (!who.length && !['sugar', 'satfat', 'salt'].includes(k)) return null;
+      const v = l.map(x => (x.pr.nutriments || {})[NUM[k][2]]), wi = l.map(x => watchInsights(x.pr, x.an, [k])[0] || {}), lv = wi.map(w => w.level), more = k === 'fiber' || k === 'protein';
+      if (v.every(y => y == null) || (!who.length && v.some(y => y == null))) return null;
+      if (!who.length && lv.every(y => y === 'low')) { flat.push(NUM[k][1]); return null; }
+      return { k, t: NUM[k][0], g: NUM[k][1], who, v, lv, more, win: winner(v, lv, more), max: Math.max(...v.filter(y => y != null)) };
+    }).filter(Boolean).sort((p, q) => (q.who.length > 0) - (p.who.length > 0) || (q.win >= 0) - (p.win >= 0));
+    const OTH = [['processing', 'Przetworzenie'], ['palm', 'Olej palmowy'], ['sweeteners', 'Słodziki'], ['caffeine', 'Kofeina']];
+    const oth = A.profile.noScores ? [] : OTH.map(([k, t]) => ({ k, t, who: cares(k) })).filter(r => r.who.length).map(r => ({ ...r, c: ppl.map(p => { const y = p.flatMap(q => q.rs).find(q => q.watch === r.k); return y && { k: y.k, b: cap(y.k === 'unk' ? 'nie wiemy' : y.why) }; }) })).filter(r => r.c.some(Boolean) && uniq(r.c.map(c => c && c.b)).length > 1);
+    // Odpowiedź: „Lepszy” tylko wtedy, gdy o tym produkcie wiemy dość. Przy nieznanym alergenie mówimy, co odpada i co trzeba sprawdzić.
+    const ai = l.indexOf(a), risky = x => x.b.k === 'no' || (x.b.al && (x.b.k === 'unk' || x.b.k === 'trace')), wins = nums.filter(r => r.win === ai), lose = nums.filter(r => r.win >= 0 && r.win !== ai);
+    const less = rs => { const m = rs.filter(r => !r.more).map(r => r.g), w = rs.filter(r => r.more).map(r => r.g); return and([m.length ? 'mniej ' + and(m.slice(0, 2)) : '', w.length ? 'więcej ' + and(w.slice(0, 2)) : ''].filter(Boolean)); };
+    const out = l.filter(x => x.b.k === 'no'), check = !none && risky(a), best2 = none || close || check ? null : a, say = x => `${short(x.pr.name)}: ${x.b.t}.`;
+    const h = none ? 'Żaden nie pasuje' : check ? (out.length ? (out.length > 1 ? 'Odpadają dwa' : 'Odpada: ' + short(out[0].pr.name)) : 'Sprawdź etykiety') : close ? 'Podobne' : 'Lepszy: ' + short(a.pr.name);
+    const why = none ? cap(a.b.t) + '.' : check ? (out.length ? cap(out[0].b.t) + '. ' + say(a) : l.map(say).join(' ')) : close ? (wins.length || lose.length ? cap(short(a.pr.name)) + ': ' + (wins.length ? less(wins) : less(lose.map(r => ({ ...r, more: !r.more })))) + '.' : 'Wybierz, co bardziej lubicie.')
+      : (dt > 0 ? (z.b.k === 'no' ? `${short(z.pr.name)} odpada, ${z.b.t.split(': ')[0]}.` : say(z)) : wins.length ? cap(less(wins)) + (lose.length ? `, ale ${less(lose.map(r => ({ ...r, more: !r.more })))}` : '') + '.' : `Ocena składu ${a.an.score} i ${z.an.score} na 100.`) + (a.b.k === 'ask' && !a.b.seen ? ' Sprawdź etykietę.' : '');
+    const head = x => { const c = x.pr.code, on = onList(c), t = short(x.pr.name); return `<div class="n-vsh"><button class="n-round" type="button" data-x="cmpdel" data-id="${esc(c)}" aria-label="Usuń z porównania: ${esc(x.pr.name)}">${ic(X)}</button>${pic(x.pr)}${x === best2 ? '<em>Lepszy</em>' : ''}<b>${esc(t)}</b>${x.b.k === 'no' ? `<span class="n-vsno">${esc(cap(x.b.t.split(': ')[0]))}</span>` : `<button class="n-btn${x === best2 ? '' : ' sec'}" type="button" data-x="cmptake" data-id="${esc(c)}"${on ? ' disabled' : ''} aria-label="${on ? 'Już na liście' : 'Na listę'}: ${esc(x.pr.name)}">${on ? 'Na liście' : 'Na listę'}</button>`}</div>`; };
+    const line = (t, who, cells, x) => `<h2><span>${esc(t)}</span>${x || (who && who.length && many) ? `<small>${[x, who && who.length && many ? who.length === 1 ? (who[0] === 'Ty' ? 'pilnujesz' : 'pilnuje ' + esc(who[0])) : 'pilnują: ' + esc(and(who)) : ''].filter(Boolean).join(', ')}</small>` : ''}</h2><div class="n-vsr">${cells.join('')}</div>`;
+    const unit = r => r.k === 'kcal' ? '\u00a0kcal' : '\u00a0g';
+    const numCell = (r, i) => { const v = r.v[i], k = v == null ? 'unk' : 'plain', w = r.win === i; return `<span class="n-vsn nr-${k}${w ? ' win' : ''}"${v == null ? '' : ` style="--w:${r.max ? Math.max(3, Math.round(v / r.max * 100)) : 3}%"`}>${v == null ? '<b>nie wiemy</b>' : `<b>${r.k === 'kcal' ? Math.round(v) : num1(v)}${unit(r)}</b><small>${w ? `<em>${r.more ? 'więcej' : 'mniej'}</em>` : LV[r.lv[i]] || ''}</small><i></i>`}</span>`; };
+    const sc = A.profile.noScores || l.every(x => x.an.score == null) ? '' : line('Ocena składu', null, l.map(x => `<span class="n-vsn"><b>${x.an.score == null ? 'nie wiemy' : x.an.score}</b>${x.an.score == null ? '' : '<small>na 100</small>'}</span>`));
+    N.screen('scr-compare', 'cmp', `${top(h, why)}<section class="n-vs c${n}" aria-label="Porównanie"><div class="n-vsbg" aria-hidden="true">${l.map(() => '<i></i>').join('')}</div>
+      <div class="n-vsr">${l.map(head).join('')}</div>${ex.map(r => line(r.t, null, r.c.map(exHtml))).join('')}
+      ${nums.map((r, j) => line(r.t, r.who, l.map((x, i) => numCell(r, i)), j ? '' : 'w ' + per)).join('')}${oth.map(r => line(r.t, r.who, r.c.map(exHtml))).join('')}${sc}
+      <div class="n-vsr">${l.map(x => `<button class="n-link" type="button" data-x="see" data-id="${esc(x.pr.code)}" aria-label="Szczegóły: ${esc(x.pr.name)}">Szczegóły</button>`).join('')}</div></section>
+      ${flat.length ? `<p class="n-note">${n > 2 ? 'We wszystkich' : 'W obu'} mało ${esc(and(flat))}.</p>` : ''}
+      ${n < 3 ? `<button class="n-link" type="button" data-x="cmpscan">Dodaj trzeci produkt</button>` : ''}<div class="n-foot">${foot2('')}</div>`, { nav: false, cls: 'n-plain' });
     pool = l.concat(pool);
   }
   A.route('compare', drawCmp); A.cmpRender = () => { if (A.current.screen === 'compare') drawCmp(); };
-  act.cmpdel = c => { A.cmpRemove(c); drawCmp(); }; act.cmpscan = () => { A.cmpWaiting = Date.now(); A.openScanner(); };
+  act.cmpdel = c => { A.cmpRemove(c); drawCmp(); if (!still()) document.querySelectorAll('#scr-compare :is(.n-vs,.n-cmps)').forEach(x => x.animate([{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: N.h.EASE })); }; act.cmpscan = () => { A.cmpWaiting = Date.now(); A.openScanner(); };
   act.cmpadd = c => { const x = pool.find(y => y.pr.code === c); if (x) { A.cmpAdd(x.pr); window.scrollTo({ top: 0 }); drawCmp(); } };
   act.cmptake = c => { act.tolist(c); drawCmp(); };
   N.compareWith = p => { A.cmpClear(); A.cmpAdd(p); A.go('#/porownaj'); };

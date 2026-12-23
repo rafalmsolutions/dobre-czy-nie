@@ -58,7 +58,7 @@
   /* Wiersze przesuwają się na nowe miejsca zamiast przeskakiwać. */
   N.flipRows = change => {
     const at = new Map(); if (!still()) document.querySelectorAll('.screen.on [data-key]').forEach(e => at.set(e.dataset.key, e.getBoundingClientRect()));
-    change(); if (!at.size) return;
+    N.flipping = true; try { change(); } finally { N.flipping = false; } if (!at.size) return;
     document.querySelectorAll('.screen.on [data-key]').forEach(e => { const a = at.get(e.dataset.key), b = e.getBoundingClientRect(); if (!a) { e.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); return; } const dy = a.top - b.top; if (Math.abs(dy) > 1 && Math.abs(dy) < innerHeight * 1.5) e.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: 380, easing: EASE }); });
   };
 

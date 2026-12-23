@@ -263,26 +263,99 @@
     [...hero.children].forEach(c => { if (c !== pc) c.animate([{ opacity: 0 }, { opacity: 0, offset: 0.4 }, { opacity: 1 }], { duration: 350, easing: 'linear' }); });
     if (pc && a.pic && q.width) pc.animate([{ transform: `translate(${a.pic.left - q.left}px,${a.pic.top - q.top}px) scale(${a.pic.width / q.width})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: 350, easing: EASE });
   }
+  /* 4.0.3: „Dlaczego?”, wybór innej osoby (M3, container transform): stuknięta pigułka rozrasta się w duży kafel, a poprzedni kafel zwija się na jej miejsce.
+     Imię i znak jadą razem z tłem. Skład się nie zmienia, więc stoi; podświetla się tylko to, co dotyczy tej osoby. */
+  function swapWho(change) {
+    const root = box(), all = () => new Map([...root.querySelectorAll('[data-who]')].map(e => [e.dataset.who, e])), part = e => e && e.getBoundingClientRect(), size = e => parseFloat(getComputedStyle(e).fontSize);
+    if (still()) { change(); return; }
+    const was = new Map([...all()].map(([k, e]) => { const b = e.querySelector('b'); return [k, { ...rect(e), b: part(b), fs: size(b), s: part(e.querySelector('.ns')) }]; })), card0 = part(root.querySelector('.n-ing'));
+    ghosts.forEach(g => g.remove()); ghosts = []; const y0 = scrollY; change(); if (scrollY !== y0) scrollTo(0, y0);
+    const n = root.querySelector('.n'); n.classList.remove('in'); n.classList.add('swp');
+    const T = 420, px = o => ({ left: o.left + 'px', top: o.top + 'px', width: o.width + 'px', height: o.height + 'px', backgroundColor: o.bg, borderRadius: o.rad });
+    [...all()].reverse().forEach(([k, e]) => { // duży kafel na końcu, czyli na wierzchu
+      const a = was.get(k), b = rect(e); if (!a || !b.width) return; const same = Math.abs(a.top - b.top) + Math.abs(a.left - b.left) + Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 2; if (same) return;
+      const g = document.createElement('div'); g.style.position = 'fixed'; ghost(g, [px(a), px(b)], T, EASE); g.classList.add('n-grow');
+      e.animate([{ backgroundColor: 'transparent' }, { backgroundColor: 'transparent' }], { duration: T });
+      const nm = e.querySelector('b'), sy = e.querySelector('.ns'), move = (x, p, q, r) => x && p && x.animate([{ transform: `translate(${p.left - q.left}px,${p.top - q.top}px) scale(${r})`, transformOrigin: '0 0' }, { transform: 'none', transformOrigin: '0 0' }], { duration: T, easing: EASE }), dim = x => x && x.animate([{ opacity: 1 }, { opacity: 0, offset: .12 }, { opacity: 0, offset: .3 }, { opacity: 1, offset: .55 }, { opacity: 1 }], { duration: T }); // zwijany kafel mija się z rosnącym: jego imię na chwilę znika, żeby dwa napisy nie leżały na sobie
+      nm.style.display = getComputedStyle(nm).display === 'inline' ? 'inline-block' : ''; const q = part(nm), qs = part(sy); move(nm, a.b, q, a.fs / size(nm)); if (sy) move(sy, a.s, qs, a.s ? a.s.width / qs.width : 1); if (e.matches('.n-pill') && a.height > b.height * 1.3) { dim(nm); dim(sy); }
+      const w = nm.nextElementSibling; if (w && w !== sy) w.animate([{ opacity: 0 }, { opacity: 0, offset: .35 }, { opacity: 1 }], { duration: T, easing: 'linear' });
+    });
+    const card = root.querySelector('.n-ing'), dy = card && card0 ? card0.top - part(card).top : 0; if (!card) return;
+    if (Math.abs(dy) > 1) card.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: T, easing: EASE });
+    card.querySelectorAll('mark').forEach(m => m.animate([{ backgroundSize: '0 100%', backgroundColor: 'transparent', color: 'inherit' }, { backgroundColor: getComputedStyle(m).backgroundColor }], { duration: 260, delay: 120, easing: FADE, fill: 'backwards' }));
+    card.querySelectorAll('.n-strong,.n-facts,small').forEach(x => x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 210, delay: 90, easing: FADE, fill: 'backwards' }));
+  }
   function put(view, html, opts) {
     if (last && last !== view && !view.startsWith('a|') && !view.startsWith('load|')) A.$('toast').hidden = true; // komunikat z poprzedniego ekranu nie zasłania nowego
-    const el = box(), key = view, same = last === key && el.querySelector('.n'), act = document.activeElement, keep = same && el.contains(act) ? [act.dataset.n, act.dataset.id, act.id] : null, tr = leaving(el, view);
+    const el = box(), key = view, same = last === key && el.querySelector('.n'), act = document.activeElement, keep = same && el.contains(act) ? [act.dataset.n, act.dataset.id, act.id] : null, tr = leaving(el, view), togs = same && !still() ? togsBefore(same) : null;
     el.innerHTML = `<div data-v="${esc(view)}" class="n n-v-${view.split('|')[0]}${same ? '' : tr && tr.kind !== 'through' ? ' sub' : ' in'}${opts && opts.navy ? ' n-navy' : ''}">${html}</div>`;
     typo(el); document.body.classList.add('n-full'); paintBar();
     // Bardzo duży tekst (telefon albo przeglądarka): kafle jeden pod drugim, przyciski płyną z treścią.
     document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
     if (keep) { const b = keep[2] ? A.$(keep[2]) : [...el.querySelectorAll('[data-n]')].find(x => x.dataset.n === keep[0] && x.dataset.id === keep[1]); if (b) b.focus({ preventScroll: true }); }
     else if (!same && last) { window.scrollTo({ top: 0 }); const h = el.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
-    last = key; if (tr) entering(el, tr);
+    last = key; if (tr) entering(el, tr); if (togs) togsAfter(togs, el.querySelector('.n'));
   }
 
   /* ---------- Wspólne dla wszystkich ekranów (4.0) ---------- */
   /* Ekran poza odpowiedzią (Zakupy, Szukaj, Historia, Rodzina…). Zachowuje fokus przy odświeżeniu tego samego widoku. */
+  /* 4.0.3: zakładki (M3): zaznaczenie przejeżdża na wybraną, a treść pod nimi wjeżdża z tej strony, w którą idziesz. To, co się nie zmieniło, stoi.
+     Działa samo na każdym ekranie, na którym po ponownym narysowaniu zmienił się wciśnięty przycisk w grupie. */
+  let run = null; const TT = 350, SEG = '.n-seg[role=group],.n-quick[role=group]', pressed = g => [...g.querySelectorAll('button')].findIndex(b => b.getAttribute('aria-pressed') === 'true');
+  const tabsBefore = n => ({ n, r: n.getBoundingClientRect(), kids: [...n.children], y: new Map([...n.children].map(x => [x, x.getBoundingClientRect().top])), g: new Map([...n.querySelectorAll(SEG)].map(g => [g.getAttribute('aria-label'), { i: pressed(g), n: g.querySelectorAll('button').length, x: g.scrollLeft }])) });
+  function tabsAfter(was, n, only) {
+    let hot = null;
+    n.querySelectorAll(SEG).forEach(g => {
+      const id = g.getAttribute('aria-label'), o = was.g.get(id), i = pressed(g); if (!o) return; if (o.x) g.scrollLeft = o.x; if (g.querySelectorAll('button').length !== o.n || i < 0) return;
+      const fresh = o.i >= 0 && o.i !== i; if (fresh) run = { id, from: o.i, to: i, t0: performance.now() }; if (!run || run.id !== id || run.to !== i || performance.now() - run.t0 > TT) return;
+      hot = { g, fresh, at: performance.now() - run.t0 }; // dane doszły w trakcie ruchu: rysujemy od nowa, a ruch trwa dalej od tego samego miejsca
+    });
+    if (!hot) { // lista doszła dopiero po ruchu: zamiast nagle wskoczyć, rozjaśnia się w miejscu szarych wierszy
+      if (!only && was.n.querySelector('.n-sk') && !n.querySelector('.n-sk')) { const old = new Set(was.kids.map(x => x.outerHTML)); [...n.children].forEach(x => { if (!old.has(x.outerHTML) && !x.matches('.n-foot,.n-top,' + SEG)) x.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 210, easing: FADE }); }); } return;
+    }
+    const { g, fresh, at } = hot, play = (e, f, o) => { const a = e.animate(f, o); a.currentTime = at; return a; }, bs = [...g.querySelectorAll('button')], a = bs[run.from], b = bs[run.to], W = g.scrollWidth, H = g.offsetHeight;
+    g.style.position = 'relative'; const c = g.cloneNode(true), box = e => `inset(${e.offsetTop}px ${W - e.offsetLeft - e.offsetWidth}px ${H - e.offsetTop - e.offsetHeight}px ${e.offsetLeft}px round 1.5rem)`, off = getComputedStyle(a);
+    const top = document.createElement('div'); top.className = g.className + ' n-segon'; top.setAttribute('aria-hidden', 'true'); top.append(...c.children); top.querySelectorAll('button').forEach(x => { x.setAttribute('aria-pressed', 'true'); x.tabIndex = -1; ['data-x', 'data-id', 'data-n', 'id'].forEach(k => x.removeAttribute(k)); });
+    top.style.cssText = `position:absolute;left:0;top:0;width:${W}px;max-width:none;height:${H}px;margin:0;overflow:hidden;pointer-events:none`; g.append(top);
+    const done = () => top.remove(); play(top, [{ clipPath: box(a) }, { clipPath: box(b) }], { duration: TT, easing: EASE, fill: 'forwards' }).onfinish = done; setTimeout(done, TT + 200);
+    play(b, [{ backgroundColor: off.backgroundColor, color: off.color }, { backgroundColor: off.backgroundColor, color: off.color }], { duration: TT });
+    const mine = [...n.children], me = mine.findIndex(x => x.contains(g)), old = new Set(was.kids.map(x => x.outerHTML)), side = (run.to > run.from ? 1 : -1) * 30; if (only || mine[me] !== g) return;
+    const ch = mine.filter((x, i) => i !== me && !x.classList.contains('n-foot') && !old.has(x.outerHTML));
+    ch.forEach(x => { if (mine.indexOf(x) < me) { const p = was.kids[mine.indexOf(x)], had = new Set(p ? [...p.children].map(y => y.outerHTML) : []); [...x.children].forEach(y => { if (!had.has(y.outerHTML)) play(y, [{ opacity: 0 }, { opacity: 1 }], { duration: 210, easing: FADE }); }); return; } play(x, [{ opacity: 0 }, { opacity: 1 }], { duration: 210, easing: FADE }); play(x, [{ transform: `translateX(${side}px)` }, { transform: 'none' }], { duration: TT, easing: EASE }); });
+    const at0 = new Map(was.kids.map(x => [x.outerHTML, was.y.get(x)])); mine.forEach((x, i) => { const y = i > me && !ch.includes(x) && !x.classList.contains('n-foot') ? at0.get(x.outerHTML) : null; if (y == null) return; const dy = y - x.getBoundingClientRect().top; if (Math.abs(dy) > 1 && Math.abs(dy) < innerHeight) play(x, [{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: TT, easing: EASE }); });
+    if (!fresh || !ch.length) return;
+    const now = new Set(mine.map(x => x.outerHTML)), w = document.createElement('div'), k = was.n, oi = was.kids.findIndex(x => x.querySelector('button') && x.getAttribute('aria-label') === run.id); // stara treść wychodzi w przeciwną stronę
+    was.kids.forEach((x, i) => { if (i <= oi || now.has(x.outerHTML) || x.classList.contains('n-foot')) x.style.visibility = 'hidden'; }); k.querySelectorAll('[id],[name]').forEach(x => { x.removeAttribute('id'); x.removeAttribute('name'); });
+    k.style.cssText = `position:absolute;left:${was.r.left}px;top:${was.r.top}px;width:${was.r.width}px;margin:0;background:none`; k.inert = true; w.append(k); ghosts.forEach(x => x.remove()); ghosts = []; ghost(w, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: `translateX(${-side}px)` }], 110, FADE);
+  }
+  /* 4.0.3: przełączniki i zaznaczenia. Ekran rysuje się od nowa, więc przycisk na chwilę dostaje poprzedni stan i dopiero z niego przechodzi w nowy (przejścia są w n2.css). */
+  const TOG = 'button[data-x],button[data-n]', keyOf = b => [b.dataset.x || b.dataset.n, b.dataset.id].join('|'), stOf = b => b.getAttribute('aria-checked') || b.getAttribute('aria-pressed') || (b.classList.contains('on') ? 'on' : '');
+  const errOf = n => [...n.querySelectorAll('.n-err')].map(x => x.textContent.trim()), togsBefore = n => ({ err: errOf(n), ask: !!n.querySelector('.n-ask'), m: new Map([...n.querySelectorAll(TOG)].filter(b => !b.closest(SEG)).map(b => [keyOf(b), stOf(b)])) });
+  function togsAfter(was, n) {
+    const l = [...n.querySelectorAll(TOG)].map(b => ({ b, o: was.m.get(keyOf(b)), v: stOf(b), at: b.hasAttribute('aria-checked') ? 'aria-checked' : 'aria-pressed' })).filter(x => x.o != null && x.o !== x.v && !x.b.closest(SEG)), t = l.filter(x => x.b.hasAttribute(x.at));
+    if (t.length) { n.classList.add('n-hold'); t.forEach(x => x.b.setAttribute(x.at, x.o)); void n.offsetWidth; n.classList.remove('n-hold'); t.forEach(x => x.b.setAttribute(x.at, x.v)); }
+    l.forEach(x => { const s = x.v === 'true' || x.v === 'on' ? x.b.querySelector(':scope>svg:last-child') : null; if (s) s.animate([{ transform: 'scale(.4)', opacity: 0 }, { transform: 'scale(1.15)', opacity: 1, offset: .6 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: FADE }); });
+    // Nowe przyciski (np. „Pokaż wszystkie możliwości”) i nowy komunikat o błędzie pojawiają się miękko. Wiersze list rusza N.flipRows.
+    if (!N.flipping) n.querySelectorAll(TOG).forEach(b => { if (was.m.has(keyOf(b)) || b.closest(SEG + ',.n-ask,.n-foot')) return; const r = b.closest('.nr'), m = r && r.querySelector('.nr-main'); if (m && (m === b || !was.m.has(keyOf(m)))) return; b.animate([{ opacity: 0, transform: 'scale(.9)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); });
+    n.querySelectorAll('.n-err').forEach((x, i) => { const v = x.textContent.trim(); if (v && v !== was.err[i]) x.animate([{ opacity: 0, transform: 'translateY(-6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: EASE }); });
+    if (!was.ask) n.querySelectorAll('.n-ask').forEach(x => x.animate([{ opacity: 0, transform: 'scale(.94)' }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE }));
+  }
+  /* Jasne ↔ ciemne: nowe kolory rozchodzą się kołem od stukniętego przycisku. Bez View Transitions (starszy telefon) stary kolor tylko się rozpływa. */
+  N.themeSwap = (el, go) => {
+    const t = A.settings.theme, was = document.body.classList.contains('n-dark'), will = t === 'dark' || (t !== 'light' && !!(mq && mq.matches)), root = document.documentElement;
+    if (still() || was === will) { go(); return; }
+    if (!document.startViewTransition) { const d = document.createElement('div'); d.style.cssText = `background:${getComputedStyle(document.body).backgroundColor};z-index:99`; go(); ghost(d, [{ opacity: 1 }, { opacity: 0 }], 260, FADE); return; }
+    const r = el.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, R = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)); root.classList.add('n-vt');
+    const v = document.startViewTransition(go); v.ready.then(() => root.animate({ clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${R}px at ${x}px ${y}px)`] }, { duration: 480, easing: 'cubic-bezier(.3,0,.1,1)', pseudoElement: '::view-transition-new(root)' })).catch(() => { }); v.finished.catch(() => { }).then(() => root.classList.remove('n-vt'));
+  };
   N.screen = (id, view, html, o = {}) => {
     const el = A.$(id), was = el.querySelector('.n'), same = !!was && was.dataset.v === view, act = document.activeElement;
+    const tabs = was && was.dataset.v.split('|')[0] === view.split('|')[0] && el.classList.contains('on') && !still() ? tabsBefore(was) : null, togs = same && !still() ? togsBefore(was) : null;
     const keep = same && el.contains(act) && act !== document.body ? { id: act.id, n: act.dataset.x || act.dataset.n, d: act.dataset.id, at: act.selectionStart } : null;
     el.innerHTML = `<div data-v="${esc(view)}" class="n n-s${o.nav === false ? '' : ' tabs'}${o.cls ? ' ' + o.cls : ''}">${html}</div>`;
     typo(el); document.body.classList.add('n-full'); document.body.classList.toggle('n-tabs', o.nav !== false); paintBar(); N.paintNav(); large();
     if (keep) { const b = keep.id ? A.$(keep.id) : [...el.querySelectorAll('[data-x],[data-n]')].find(x => (x.dataset.x || x.dataset.n) === keep.n && x.dataset.id === keep.d); if (b) { b.focus({ preventScroll: true }); if (keep.at != null && b.setSelectionRange) try { b.setSelectionRange(keep.at, keep.at); } catch (e) { } } }
+    if (tabs) tabsAfter(tabs, el.querySelector('.n')); if (togs) togsAfter(togs, el.querySelector('.n'));
     return el.querySelector('.n');
   };
   const large = () => document.body.classList.toggle('n-large', innerWidth / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) < 19);
@@ -585,8 +658,8 @@
     const facts = p.kind === 'cosmetic' ? '' : top.cell && wp ? cell('Cukier', f(nm.sugars), top.cell === 'sugars') + cell('Tł. nasyc.', f(nm.sat), top.cell === 'sat') + cell('Sól', f(nm.salt), top.cell === 'salt')
       : cell('Skład', cur.local || p.localIngr ? 'Twój' : has ? ({ pl: 'w bazie', cut: 'urwany', foreign: 'nie po polsku' }[ingredientsState(p.ingredients)]) : 'brak', false) + cell('Ślady', p.trSeen === 'none' ? 'nie ma' : trs.length ? trs.slice(0, 2).join(', ') : tr ? 'podane' : 'nie wiemy', top.k === 'trace') + (p.modAt && !cur.local ? cell('Wpis z', new Date(p.modAt).toLocaleDateString('pl-PL', { month: '2-digit', year: 'numeric' })) : '');
     put('w|' + p.code + sel.id, `<div class="n-top">${rbtn('back', 'Wróć do odpowiedzi', BACK)}<div><h1>Dlaczego?</h1><p>${esc([N.nm(p.name) || 'Produkt', p.quantity].filter(Boolean).join(', '))}</p></div></div>
-      <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
-      ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
+      <div class="nt nt-${sel.k}${ok(sel)}${sel.name.length > 9 ? ' long' : ''} nt-head" data-who="${esc(sel.id)}"><span class="nt-t"><b>${esc(sel.name)}</b><span>${esc(sel.k === 'ask' && solo ? 'nie widać ' + g : sel.why)}${!solo && ['no', 'trace'].includes(sel.k) ? (rs[0].own ? '' : ', alergia') : ''}</span></span>${sym(sel.k)}</div>
+      ${items.length > 1 ? `<div class="n-pills">${items.filter(t => t !== sel).map(t => `<button class="n-pill nt-${t.k}${ok(t)}" type="button" data-n="who" data-id="${esc(t.id)}" data-who="${esc(t.id)}" aria-label="${esc(t.name)}: ${esc(t.why)}"><b>${esc(t.name)}</b>${sym(t.k)}</button>`).join('')}</div>` : ''}
       <section class="n-card n-ing"><header><h2>Skład</h2><span>${src}</span></header><div class="n-txt">${has ? body : `<p class="n-blank">${cur.snapshot && p.ingOk ? 'Skład pokażemy po połączeniu z internetem' : 'Nie mamy składu'}</p><i></i><i></i><i></i>`}${note ? `<p class="n-strong">${esc(note)}</p>` : ''}</div>
       ${facts ? `<div class="n-facts">${facts}</div><small>${top.cell && wp ? `w ${per} produktu` : cur.local || p.localIngr ? (p.via === 'photo' ? 'Zdjęcie czytał telefon, mógł się pomylić.' : 'Skład zostaje w Twoim telefonie.') : 'Bazę tworzą ludzie, może być nieaktualna.'}</small>` : ''}</section>
       <div class="n-foot">${foot2(has ? btn('full', 'Pełny skład', true) : btn('back', 'Wróć', true))}</div>`);
@@ -788,7 +861,7 @@
     if (!n1) { last = ''; document.body.classList.toggle('n-tabs', s1 !== 'start' && s1 !== 'product'); }
     if (s1 !== 'product') last = '';
     paintBar(); N.paintNav();
-    if (!copy || !n1 || (s0 === s1 && s1 === 'product') || n1.dataset.v === v0) return;
+    if (!copy || !n1 || (s0 === s1 && s1 === 'product') || n1.dataset.v === v0 || (s0 === s1 && run && performance.now() - run.t0 < 150)) return; // zakładki mają własny ruch
     const kind = ROOT.includes(s0) && ROOT.includes(s1) && s0 !== s1 ? 'tab' : way, x = kind === 'tab' ? 0 : kind === 'back' ? -30 : 30;
     copy.querySelectorAll('[id],[data-n],[data-x],[name]').forEach(e => { ['id', 'data-n', 'data-x', 'name'].forEach(k => e.removeAttribute(k)); }); const f = copy.querySelector('.n-foot'); if (f) f.style.visibility = 'hidden';
     copy.classList.remove('in', 'sub', 'sel'); copy.style.cssText = `position:absolute;left:${r.left}px;top:${-y0 + (r.top + y0)}px;width:${r.width}px;margin:0`;
@@ -821,7 +894,8 @@
   N.sheetOpen = sheetOpen;
   N.sheet = (html, o = {}) => {
     const first = !dlg.open, act = document.activeElement, keep = !first && dlg.contains(act) ? { id: act.id, n: act.dataset.x, d: act.dataset.id } : null;
-    dlg.innerHTML = `<div class="n n-in">${html}</div>`; typo(dlg); dlg.setAttribute('aria-label', o.label || ''); if (o.onShut !== undefined || first) onShut = o.onShut || null;
+    const old = !first && !still() && dlg.querySelector('.n'), tabs = old && old.querySelector(SEG) ? tabsBefore(old) : null, togs = old ? togsBefore(old) : null;
+    dlg.innerHTML = `<div class="n n-in">${html}</div>`; typo(dlg); if (tabs) tabsAfter(tabs, dlg.querySelector('.n'), true); if (togs) togsAfter(togs, dlg.querySelector('.n')); dlg.setAttribute('aria-label', o.label || ''); if (o.onShut !== undefined || first) onShut = o.onShut || null;
     if (first) {
       dlg.showModal(); document.body.classList.add('sheet-lock'); history.pushState(Object.assign({}, history.state, { sheet: 1 }), '', location.href); inHist = true;
       if (!still()) dlg.animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380, easing: EASE });
@@ -878,7 +952,7 @@
     if (!cur || !cur.prod) return;
     if (n === 'back') { history.back(); return; }
     if (n === 'why') open('w', id);
-    else if (n === 'who') open('w', id, true);
+    else if (n === 'who') swapWho(() => open('w', id, true));
     else if (n === 'full') open('f');
     else if (n === 'score') { open('f'); const c = document.querySelector('.n-scorecard'); if (c) c.scrollIntoView({ block: 'start' }); }
     else if (n === 'more') open('m');
@@ -923,11 +997,11 @@
   // Gdy w tekście pojawi się „może zawierać”, pytanie o ślady znika (odpowiedź jest w składzie).
   document.addEventListener('input', e => { if (e.target.id === 'nText') { const was = trOf(form.text), now = trOf(e.target.value); form.text = e.target.value; if (was !== now) { const at = e.target.selectionStart; draw(); const t = A.$('nText'); if (t) { t.focus(); try { t.setSelectionRange(at, at); } catch (x) { } } } } });
 
-  /* ---------- Skaner: kod w lupie, reszta na jasnym arkuszu ---------- */
+  /* ---------- Skaner: obraz aparatu na całą szerokość, reszta na jasnym arkuszu ---------- */
   const sb = document.querySelector('#scanner .scan-bottom');
   if (sb) {
-    const h = document.createElement('h1'); h.id = 'nScanH'; h.textContent = 'Złap kod lupą'; sb.insertBefore(h, sb.firstChild);
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'n-btn sec'; b.id = 'nDigits'; b.dataset.n = 'digits'; b.textContent = 'Wpisz cyfry spod kresek'; sb.insertBefore(b, A.$('scanForm'));
+    const h = document.createElement('h1'); h.id = 'nScanH'; h.textContent = 'Skieruj na kod kreskowy'; sb.insertBefore(h, sb.firstChild);
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'n-btn sec'; b.id = 'nDigits'; b.dataset.n = 'digits'; b.textContent = 'Wpisz cyfry'; sb.insertBefore(b, A.$('scanForm'));
     A.$('scanCode').placeholder = 'cyfry spod kresek';
   }
   new MutationObserver(() => { if (A.$('scanner').hidden) A.$('scanner').classList.remove('dig'); paintBar(); }).observe(A.$('scanner'), { attributes: true, attributeFilter: ['hidden'] });

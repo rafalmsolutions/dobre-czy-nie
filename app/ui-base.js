@@ -959,7 +959,7 @@ const App = {};
     A.$('scanErrSteps').hidden = true; A.$('camRetry').hidden = true; A.$('camShotBtn').hidden = true; A.$('codePhoto').parentElement.hidden = false;
     document.body.classList.add('scanning'); // paski porównania i nagród nie zasłaniają skanera
     A.$('scanner').hidden = false; A.$('scanErr').hidden = true; A.$('reticle').hidden = false; A.$('torchBtn').hidden = true; A.$('torchSpacer').hidden = false;
-    A.$('scanHint').textContent = 'Skieruj aparat na kod kreskowy. Odczyt nastąpi sam.'; A.$('scanMsg').textContent = '';
+    A.$('scanHint').textContent = document.body.classList.contains('look-n') ? 'Odczytamy go sami, gdy będzie ostry.' : 'Skieruj aparat na kod kreskowy. Odczyt nastąpi sam.'; A.$('scanMsg').textContent = '';
     document.body.style.overflow = 'hidden';
     setTimeout(() => A.$('scanner').querySelector('[data-act=close-scan]').focus(), 30);
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return scanError('Ta przeglądarka nie daje dostępu do aparatu', 'Wpisz cyfry spod kodu poniżej albo wybierz zdjęcie kodu.');
@@ -1066,7 +1066,7 @@ const App = {};
       if (detector) { try { const r = await detector.detect(video); if (r.length) code = r[0].rawValue; } catch (e) { } }
       else {
         canvas = canvas || document.createElement('canvas');
-        const vw = video.videoWidth, vh = video.videoHeight, cw = vw * 0.8, ch = vh * 0.5, scale = Math.min(1, 900 / cw);
+        const vw = video.videoWidth, vh = video.videoHeight, cw = vw * 0.96, ch = vh * 0.5, scale = Math.min(1, 1080 / cw); // 4.0.3: prawie cała szerokość, bo ramka jest szeroka
         canvas.width = Math.round(cw * scale); canvas.height = Math.round(ch * scale);
         canvas.getContext('2d', { willReadFrequently: true }).drawImage(video, (vw - cw) / 2, (vh - ch) / 2, cw, ch, 0, 0, canvas.width, canvas.height);
         code = zxDecode(canvas);

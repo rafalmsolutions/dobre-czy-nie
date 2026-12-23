@@ -16,6 +16,18 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Większy skaner, czytelne porównanie i ruch w „Dlaczego?” (23.12.2026, wersja 4.0.3)
+
+Tylko nowy wygląd (poza szerszym wycinkiem dla ZXing, który działa w obu).
+- **Skaner:** obraz aparatu na całą szerokość zamiast koła 280 px, szeroka ramka zamiast lupy, niższy arkusz. Tam, gdzie czyta ZXing (np. iPhone), sprawdzamy 96% szerokości obrazu zamiast 80%.
+- **Porównanie:** jedna kolumna to jeden produkt, a wiersz to zawsze ta sama cecha. Najpierw osoby z wykluczeniami, potem liczby na 100 g i ocena. „Mniej” albo „więcej” tylko przy różnicy, która coś znaczy; gdy wszędzie jest mało, mówi o tym jedno zdanie pod spodem. „Na listę” i „Szczegóły” są osobno przy każdym produkcie, zdjęcie nie jest już przyciskiem, a ramka nie udaje zaznaczenia.
+  Przy nieznanym składzie i alergii nie ma „Lepszy”, tylko „Odpada: …” albo „Sprawdź etykiety”.
+- **„Dlaczego?”:** po wyborze innej osoby jej pigułka rozrasta się w duży kafel, a poprzedni kafel zwija się na jej miejsce (Material 3, container transform). Przy ograniczonym ruchu zmiana jest od razu.
+
+- **Zakładki i przełączniki:** w Historii, „Pomóż bazie”, działach i wyborze sklepu zaznaczenie przejeżdża na wybraną zakładkę, a treść wjeżdża z tej strony. Przełączniki, gwiazdki, „Alergia / Nie chcę” i zaznaczenia przechodzą płynnie z poprzedniego stanu. Robi to wspólny kod w `N.screen` (`tabsAfter`, `togsAfter`), więc nowe ekrany dostają ruch same.
+- **Jasne i ciemne:** nowe kolory rozchodzą się kołem od przycisku (View Transitions; bez nich stary kolor się rozpływa).
+- **Polityka prywatności** otwiera się w aplikacji (`#/rodzina/prywatnosc`), z tekstem z `privacy.html`.
+
 ## „Na listę” na odpowiedzi (23.12.2026, wersja 4.0.2)
 
 Nowy wygląd: na górze odpowiedzi jest „Na listę” (gdy w domu coś się kończy), z cofnięciem. Produkt trafia do kupienia, nie do koszyka. Przy „Nie dla…” przycisku nie ma.
@@ -97,7 +109,7 @@ Aplikacja szuka w składzie więcej nazw, gdy baza sama nie zaznaczyła alergenu
 
 Dla wszystkich aplikacja wygląda jak dotąd. Nowy wygląd widzi tylko osoba, która otworzy link https://lupka.app/app/?wyglad=nowy. Powrót: „⋯” na ekranie odpowiedzi → „Wróć do starego wyglądu” albo link z `?wyglad=stary`.
 
-- Skaner: kod widać w lupie, pod spodem „Wpisz cyfry spod kresek” i zdjęcie kodu.
+- Skaner: obraz aparatu na całą szerokość z szeroką ramką (od 4.0.3), pod spodem „Wpisz cyfry” i zdjęcie kodu.
 - Odpowiedź: jedno zdanie („Nie dla Kuby”, „Ślady orzechów”, „Nie wiemy”, „Nie widać przeszkód”) i kafel dla każdej osoby z powodem. Przy jednej osobie kafle mają powody zamiast imion. Bez procentów, punktów i kart.
 - „Dlaczego?” pokazuje składnik danej osoby zaznaczony w składzie. Dalej pełny skład i wartości.
 - „Sprawdzam etykietę”: słowa do znalezienia na opakowaniu. Sprawdzenie pamiętamy pół roku, chyba że wpis w bazie się zmieni.

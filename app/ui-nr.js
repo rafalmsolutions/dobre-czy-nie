@@ -124,7 +124,7 @@
     if (ask === 'wipe') { const w = A.$('nWipe'); w.scrollIntoView({ block: 'center' }); }
   }
   act.set = k => { const s = A.settings; if (k === 'sc') save('me', p => { p.noScores = !p.noScores; }); else { const key = { snd: 'sound', pic: 'pics', st: 'stats' }[k]; s[key] = s[key] === false; A.saveSettings(); if (k === 'snd' && s.sound) { A.sound('badge'); try { if (navigator.vibrate) navigator.vibrate(30); } catch (e) { } } } settings(); };
-  act.theme = k => { A.settings.theme = k === 'auto' ? undefined : k; A.saveSettings(); N.theme(); settings(); };
+  act.theme = (k, el) => { A.settings.theme = k === 'auto' ? undefined : k; A.saveSettings(); N.themeSwap(el, () => { N.theme(); settings(); }); };
   act.wipe = () => { ask = 'wipe'; settings(); }; act.wipe2 = (i, el) => { el.disabled = true; el.textContent = 'Usuwam…'; A.wipeAll(); };
 
   /* ---------- Jak Lupka ocenia ---------- */
@@ -135,12 +135,29 @@
       <section class="n-card"><h2>Ile to dużo w 100 g</h2><table class="n-th"><tr><th></th><th>mało</th><th>dużo</th></tr>${[['Cukier', 'sugars'], ['Tłuszcz nasycony', 'saturated-fat'], ['Sól', 'salt']].map(([t, k]) => `<tr><th>${t}</th><td>do ${f(T[k].food[0])} g</td><td>ponad ${f(T[k].food[1])} g</td></tr>`).join('')}</table><p class="n-how">Pomiędzy mówimy „średnio”. Progi pochodzą z brytyjskich zaleceń dla etykiet. Dla napojów są niższe.</p></section>
       <section class="n-card"><h2>Ocena składu na 100</h2><p class="n-how">Taka sama dla wszystkich: wartość odżywcza (Nutri-Score) to 60%, dodatki 30%, a stopień przetworzenia 10%.</p></section>
       <section class="n-card n-txts"><h2>Skąd dane</h2><p>Open Food Facts i Open Beauty Facts. Bazę tworzą ludzie, więc może się mylić.</p><h2>Pieniądze</h2><p>Producenci nie płacą nam za oceny ani za miejsce na liście.</p><h2>Prywatność</h2><p>Osoby, alergie i listy są tylko w tym telefonie. Publiczne jest tylko to, co wyślesz do bazy: zdjęcia i opisy produktów.</p><h2>To nie jest porada lekarska</h2><p>Lupka pomaga wybrać. Przy alergii decyduje etykieta.</p></section>
-      <div class="n-menu"><a class="n-a" href="../privacy.html?z=app"><b>Polityka prywatności</b>${ic(GO)}</a>${A.CFG.contactEmail ? `<a class="n-a" href="${esc(A.feedbackHref())}"><b>Napisz do nas</b>${ic(GO)}</a>` : ''}</div>`);
+      <div class="n-menu"><a class="n-a" href="#/rodzina/prywatnosc"><b>Polityka prywatności</b>${ic(GO)}</a>${A.CFG.contactEmail ? `<a class="n-a" href="${esc(A.feedbackHref())}"><b>Napisz do nas</b>${ic(GO)}</a>` : ''}</div>`);
   }
+
+  /* ---------- Polityka prywatności ----------
+     4.0.3: treść bierzemy z ../privacy.html (jedno źródło, to samo co na stronie), a pokazujemy tutaj, w wyglądzie aplikacji. Bez sieci jest w pamięci telefonu. */
+  let pol = null;
+  function privacy() {
+    const head = top('Prywatność', pol && pol !== 'err' ? pol.date : '', '#/rodzina/ocena'), show = b => { const o = document.querySelector('#' + V + ' .n'); N.screen(V, 'prywatnosc', head + b); if (o && o.dataset.v === 'prywatnosc' && !still()) document.querySelectorAll('#' + V + ' .n-pol').forEach(e => e.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 210, easing: N.h.FADE })); };
+    if (pol === 'err') { show(`<section class="n-none2 n-pol"><h2>Nie udało się wczytać treści</h2><p>Sprawdź połączenie. Pełny tekst jest też na stronie lupka.app/privacy.html.</p>${btn('', 'Spróbuj ponownie', false, ' data-x="polagain"')}</section>`); return; }
+    if (pol) { show(`<section class="n-card n-txts n-pol">${pol.html}</section>`); return; }
+    show('<section class="n-card n-pol" role="status"><p>Wczytuję…</p></section>');
+    fetch('../privacy.html').then(r => r.ok ? r.text() : Promise.reject()).then(t => {
+      const d = new DOMParser().parseFromString(t, 'text/html'), m = d.querySelector('main'), l = m ? [...m.querySelectorAll('section')] : []; if (!l.length) throw 0;
+      m.querySelectorAll('script,style,iframe,img').forEach(e => e.remove()); m.querySelectorAll('*').forEach(e => [...e.attributes].forEach(a => { if (a.name !== 'href') e.removeAttribute(a.name); }));
+      m.querySelectorAll('a').forEach(a => { const h = a.getAttribute('href') || ''; if (/usun-dane/.test(h)) a.setAttribute('href', '#/rodzina/ustawienia'); else if (/^https:/.test(h)) { a.target = '_blank'; a.rel = 'noopener'; } else if (!/^mailto:/.test(h)) a.removeAttribute('href'); });
+      pol = { date: ((m.textContent.match(/Wersja z dnia ([\d.]+\d)/) || [])[0] || '').replace('Wersja', 'wersja'), html: l.map(s => { const h = s.querySelector('h2'), n = h ? h.textContent.trim() : 'Informacje'; if (h) h.remove(); return `<details><summary><b>${esc(n)}</b></summary>${s.innerHTML}</details>`; }).join('') };
+    }).catch(() => { pol = 'err'; }).then(() => { if (A.current.screen === 'family' && lastArg === 'prywatnosc') privacy(); });
+  }
+  act.polagain = () => { pol = null; privacy(); };
 
   A.route('family', arg => {
     const [id, sec] = String(arg || '').split('/'); if (arg !== lastArg) { ask = ''; all = false; errc = msgS = ''; full = false; if (id !== 'nowa') nw = null; if (sec !== 'czego') up1 = ''; } lastArg = arg;
-    if (!id) family(); else if (id === 'nowa') { if (A.family.length >= A.FAMILY_MAX) { A.go('#/rodzina'); return; } fresh(); } else if (id === 'sklepy') stores(); else if (id === 'ustawienia') settings(); else if (id === 'ocena') how(); else if (sec === 'czego') eats(id); else if (sec === 'wazne') cares(id); else person(id);
+    if (!id) family(); else if (id === 'nowa') { if (A.family.length >= A.FAMILY_MAX) { A.go('#/rodzina'); return; } fresh(); } else if (id === 'sklepy') stores(); else if (id === 'ustawienia') settings(); else if (id === 'ocena') how(); else if (id === 'prywatnosc') privacy(); else if (sec === 'czego') eats(id); else if (sec === 'wazne') cares(id); else person(id);
   });
   let lastArg = null;
 
