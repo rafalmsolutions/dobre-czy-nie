@@ -10,11 +10,14 @@
 .tw a,.twelve a,.pr,.rs a,.end,.cat,summary,.two a{transition:transform .28s cubic-bezier(.2,1.25,.35,1),background-color .2s,color .2s}
 .tw a:active,.twelve a:active,.pr:active,.rs a:active,.two a:active{transform:scale(.965)}.end:active,summary:active{transform:scale(.985)}
 .end:active svg{transform:translate(14px,-14px)}
-@supports (animation-timeline:view()){
-.sec>h2,.p,.tw>a,.rs>li,.vd>div,.ti>div,.kr>li,.uw,.gr>h2,.qa>details,.plist>li,.tbl,.cta{animation:wejscie linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
-.tw>a{animation-name:wejscie-k}
-.mark span{animation:wejscie-l linear both;animation-timeline:view();animation-range:entry 0% cover 28%}
-.end b{animation:wejscie-s linear both;animation-timeline:view();animation-range:entry 0% cover 45%}}
+/* Wejścia: ruch.js dodaje .r-w (czeka, tylko pod ekranem) i .r-g (gra) – bez skryptu wszystko po prostu stoi na miejscu. */
+.r-w{opacity:0}
+.r-g{animation:r-gora .6s var(--d,0s) cubic-bezier(.2,.8,.2,1) backwards}
+.tw>a.r-g,.twelve>a.r-g{animation:r-kafel .55s var(--d,0s) cubic-bezier(.2,1.35,.4,1) backwards}
+.vd>.r-g{animation:r-pas .8s var(--d,0s) cubic-bezier(.3,.8,.2,1) backwards}
+.mark>.r-g{animation:r-litera .6s var(--d,0s) cubic-bezier(.2,1.35,.4,1) backwards}
+.end>b.r-g{animation:r-slowo .8s var(--d,0s) cubic-bezier(.2,.9,.2,1) backwards}
+.r-g .kl span{animation:r-klocek .42s calc(var(--d,0s) + .25s + var(--i)*95ms) cubic-bezier(.2,1.35,.4,1) backwards}
 }
 @keyframes vt-o{to{opacity:0}}@keyframes vt-n{from{opacity:0;transform:translateY(20px)}}
-@keyframes wejscie{from{transform:translateY(24px)}}@keyframes wejscie-k{from{transform:scale(.9)}}@keyframes wejscie-l{from{transform:translateY(12%)}}@keyframes wejscie-s{from{transform:translateX(4%)}}
+@keyframes r-gora{from{opacity:0;transform:translateY(40px)}}@keyframes r-kafel{from{opacity:0;transform:scale(.72)}}@keyframes r-pas{from{clip-path:inset(0 100% 0 0 round var(--r,40px))}to{clip-path:inset(0 0 0 0 round var(--r,40px))}}@keyframes r-litera{from{opacity:0;transform:translateY(55%)}}@keyframes r-slowo{from{transform:translateY(75%)}}@keyframes r-klocek{from{opacity:0;transform:translateX(-1.75rem) scale(.55)}}
