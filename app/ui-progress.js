@@ -193,6 +193,7 @@
       <div class="pf-set"${sec('ustawienia')}>
         <p class="small muted">Zmiany zapisują się od razu.</p>
         <h3 class="pf-sh">Kraj zakupów</h3><div class="rows"><div class="tg-row" id="countryRow"><span class="grow"><b>Polska</b><small>Od kraju zależą produkty w bazie i lista sklepów. Na razie Lupka działa tylko w Polsce, kolejne kraje dodamy razem z wersjami językowymi.</small></span></div></div>
+        ${A.N ? '<h3 class="pf-sh">Wygląd aplikacji</h3><div class="rows"><button class="nav-row" type="button" data-act="look-new"><span class="grow"><b>Włącz nowy wygląd</b><small>Masz teraz stary. Osoby, listy i historia zostaną.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></button></div>' : ''}
         <h3 class="pf-sh">Podczas zakupów</h3><div class="rows">
           ${tgRow('setShop', 'Ukryj punkty i nagrody', 'Karty i odznaki nadal zbierają się w Kartach.', A.quiet())}
           ${tgRow('setGuess', 'Zgadywanie przed wynikiem', 'Pytaj „dobre czy nie?” przed pokazaniem oceny.', A.settings.guess !== false)}

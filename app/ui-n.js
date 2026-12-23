@@ -1,6 +1,5 @@
 /* Lupka – nowy wygląd (3.0.36, etap 3 i 4 planu z 22.12.2026): skaner i odpowiedź po skanie.
-   Działa tylko tam, gdzie jest włączony (link /app/?wyglad=nowy, wyłączenie ?wyglad=stary; dla wszystkich: CONFIG.newLook).
-   Bez włączenia ten plik niczego nie zmienia. Reguły (alergie, progi, dopasowanie) liczy ten sam kod co w starym wyglądzie:
+   Od 4.1.0 domyślny (CONFIG.newLook). Kto woli stary, wybiera go w Ustawieniach albo linkiem ?wyglad=stary; wtedy ten plik niczego nie zmienia. Reguły (alergie, progi, dopasowanie) liczy ten sam kod co w starym wyglądzie:
    matchProfile i watchInsights z core.js. Tu jest tylko kolejność, słowa i układ. Style: n.css. */
 'use strict';
 (() => {
@@ -13,16 +12,19 @@
   } catch (e) { }
   const saved = A.store.get('look', '');
   N.on = saved === 'nowy' || (A.CFG.newLook === true && saved !== 'stary');
+  N.set = on => { A.store.set('look', on ? 'nowy' : 'stary'); A.store.set('d-look-told', true); A.store.set('d-look-msg', on ? 'nowy' : 'stary'); location.reload(); };
+  const msg = A.store.get('d-look-msg', ''); if (msg) { A.store.set('d-look-msg', ''); N.told = msg; }
   // Adres po włączeniu wraca do /app/, więc mówimy, że się udało i gdzie to widać.
-  if (N.told) addEventListener('load', () => setTimeout(() => A.toast(N.told === 'nowy' ? 'Nowy wygląd włączony. Do starego wrócisz w: Rodzina, Ustawienia.' : 'Wrócił stary wygląd.', '', 8000), 1800));
-  N.set = on => { A.store.set('look', on ? 'nowy' : 'stary'); location.reload(); };
-  if (!N.on) return;
+  if (N.told) addEventListener('load', () => setTimeout(() => A.toast(N.told === 'nowy' ? 'Nowy wygląd włączony. Do starego wrócisz w: Rodzina, Ustawienia.' : 'Wrócił stary wygląd. Do nowego wrócisz w: Profil, Ustawienia.', '', 8000), 1800));
+  if (!N.on) { const h = document.documentElement; if (h.classList.contains('pre-n')) { h.classList.remove('pre-n', 'pre-d'); const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = '#E8E9EB'; } return; }
 
   const FONT = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap';
-  ['n.css', 'n2.css', FONT].forEach(h => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
+  /* Pierwszy ekran czeka na style (najwyżej 1,5 s), żeby nie mignął goły tekst. Na czcionkę nie czeka. */
+  const css = ['n.css', 'n2.css', FONT].map(h => { const l = document.createElement('link'); l.rel = 'stylesheet'; const p = new Promise(r => { l.onload = l.onerror = r; }); l.href = h; document.head.appendChild(l); return p; });
+  N.ready = Promise.race([Promise.all(css.slice(0, 2)), new Promise(r => setTimeout(r, 1500))]);
   document.body.classList.add('look-n');
   const mq = window.matchMedia ? matchMedia('(prefers-color-scheme: dark)') : null;
-  const dark = () => { const t = A.settings.theme; document.body.classList.toggle('n-dark', t === 'dark' || (t !== 'light' && !!(mq && mq.matches))); document.documentElement.style.colorScheme = t === 'dark' || t === 'light' ? t : ''; paintBar(); };
+  const dark = () => { const t = A.settings.theme; document.documentElement.classList.toggle('pre-d', document.body.classList.toggle('n-dark', t === 'dark' || (t !== 'light' && !!(mq && mq.matches)))); document.documentElement.style.colorScheme = t === 'dark' || t === 'light' ? t : ''; paintBar(); };
   N.theme = dark;
   const barMeta = document.querySelector('meta[name=theme-color]'), oldBar = barMeta ? barMeta.content : '';
   function paintBar() {
@@ -148,6 +150,7 @@
     watchInsights(prod, an, watch).forEach(x => {
       const d = W[x.key] || { t: x.label, g: low(x.label), unk: low(x.label) + '?' }, lv = x.level, v = amt(x.value), base = { t: d.t, g: d.g, words: d.words, cell: d.cell, value: v, watch: x.key };
       if (lv == null) { out.push(Object.assign(base, { k: 'unk', why: d.unk, solo: 'nie wiemy' })); return; }
+      if (x.good) { out.push(Object.assign(base, { k: 'yes', t: 'Tłuszcz', g: 'dobry tłuszcz', fat: true, why: 'tłuszcz głównie nienasycony', solo: 'głównie nienasycony' })); return; }
       const word = d[lv] || ({ high: 'dużo ', mid: x.kind === 'more' ? 'źródło ' : 'średnio ', low: 'mało ' }[lv] + d.g);
       const k = x.kind === 'more' ? (lv === 'low' ? 'mid' : 'yes') : x.kind === 'contains' ? (lv === 'yes' ? 'warn' : 'yes') : { high: 'warn', mid: 'mid', low: 'yes' }[lv];
       out.push(Object.assign(base, { k, why: word, solo: d.g && v ? { high: 'dużo, ', mid: x.kind === 'more' ? '' : 'średnio, ', low: 'mało, ' }[lv] + v : word }));
@@ -410,8 +413,8 @@
     const askText = look => seen === 'now' ? `Etykieta sprawdzona ${day(s.at)}. Przypomnimy ${monthIn(s.at + HALF_YEAR)}.` : seen === 'late' ? `Etykietę sprawdzono ${day(s.at)}. Minęło pół roku, zajrzyj jeszcze raz.` : seen === 'old' ? 'Baza zmieniła skład po Twoim sprawdzeniu. Zajrzyj jeszcze raz.' : `${src} nie ma ${look}. Sprawdź etykietę.`;
     let list;
     if (solo) {
-      const me = ppl[0], g = {}, many = k => me.rs.filter(x => x.k === k).length > 3; me.rs.forEach(r => { const key = ['ask', 'yes'].includes(r.k) || (r.k === 'unk' && r.al) || (['no', 'trace'].includes(r.k) && many(r.k)) ? r.k : r.k + '|' + r.t; (g[key] = g[key] || []).push(r); });
       const fresh = cur.prod.kind !== 'cosmetic' && noRules(cur.prod);
+      const me = ppl[0], g = {}, many = k => me.rs.filter(x => x.k === k).length > 3; me.rs.forEach(r => { const key = r.fat && fresh ? 'yes|' + r.t : ['ask', 'yes'].includes(r.k) || (r.k === 'unk' && r.al) || (['no', 'trace'].includes(r.k) && many(r.k)) ? r.k : r.k + '|' + r.t; (g[key] = g[key] || []).push(r); });
       list = Object.values(g).map((rs, i, l) => {
         const k = rs[0].k, one = rs.length === 1, names = rs.length > 3 ? (rs[0].al ? (k === 'ask' || k === 'unk' ? 'Alergeny' : rs.length + '\u00a0' + plural(rs.length, 'alergen', 'alergeny', 'alergenów')) : rs.length + ' rzeczy') : cap(and(rs.map((r, j) => j ? low(r.t) : r.t)));
         if (k === 'yes' && !one) return { id: 'yes', k, name: l.length === 1 ? (fresh ? 'Mało' : 'Wszystko pasuje') : fresh ? 'Mało' : 'Reszta pasuje', why: fresh ? and(rs.map(r => r.g.replace(' nasyconego', ''))) : uniq(rs.map(r => r.why)).slice(0, 4).join(', ') };
@@ -461,9 +464,10 @@
     t.rows.forEach(r => { const half = t.list[i].size === 'half' && t.list[i + 1], l = t.list.slice(i, i + (half ? 2 : 1)); i += l.length; out.push(`<div class="n-row" style="flex-grow:${Math.max(8, Math.round(r * 100))}">${l.map(x => tile(x, seen)).join('')}</div>`); });
     return out.join('');
   }
-  /* 3.0.38: ogólna ocena składu pod kaflami, zawsze (dawniej tylko niska). Wyjątek: alergia, ślady i brak składu, tam liczy się tylko ostrzeżenie. */
+  /* 4.1.0: ogólna ocena jest na odpowiedzi tylko wtedy, gdy nikt niczego nie ustawił. Gdy pilnujemy konkretnych rzeczy, odpowiada rodzina, a ocena czeka w „Pełnym składzie”.
+     3.0.38: ogólna ocena składu pod kaflami. Wyjątek: alergia, ślady i brak składu, tam liczy się tylko ostrzeżenie. */
   function scoreHtml(cur, ppl) {
-    const s = cur.an && cur.an.score; if (A.profile.noScores || s == null || ['no', 'trace'].includes(ppl[0].k) || (ppl[0].k === 'unk' && ppl[0].al)) return '';
+    const s = cur.an && cur.an.score; if (A.profile.noScores || s == null || !noRules(cur.prod) || ['no', 'trace'].includes(ppl[0].k) || (ppl[0].k === 'unk' && ppl[0].al)) return '';
     return `<div class="n-menu n-score"><button type="button" data-n="score"><span><b>Ogólna ocena składu: ${s} na 100</b><small>${esc(low(grade(s).label))}${cur.an.partial ? ', brakuje części danych' : ''}</small></span>${ic(GO)}</button></div>`;
   }
   /* Z czego jest ocena (Pełny skład). */
@@ -673,7 +677,7 @@
       const m = ppl.flatMap(x => x.rs.filter(r => ['no', 'soft', 'warn'].includes(r.k) && r.words && (hit(t, r.words) || (alien && hitF(t, r.words)))).map(r => ({ k: r.k, t: (cur.nSolo ? '' : x.name + ': ') + (r.k === 'no' ? 'alergia' : r.k === 'soft' ? 'nie je' : r.g ? 'dużo ' + r.g : 'uwaga') }))).sort((a, b) => RANK[a.k] - RANK[b.k])[0];
       return `<li${m ? ` class="m-${m.k}"` : ''}><b>${esc(t.trim())}</b>${m ? `<span>${esc(m.t)}</span>` : ''}</li>`;
     }).join('');
-    const nr = (l, v, u, key) => { if (v == null) return ''; const lv = key && !noS ? nutrientLevel(key, v, p.drink) : null; return `<tr><th scope="row">${l}</th><td>${f(v)} ${u}</td><td>${lv ? { low: 'mało', mid: 'średnio', high: 'dużo' }[lv] : ''}</td></tr>`; };
+    const nr = (l, v, u, key) => { if (v == null) return ''; const lv = key && !noS && !(key === 'saturated-fat' && goodFat(p)) ? nutrientLevel(key, v, p.drink) : null; return `<tr><th scope="row">${l}</th><td>${f(v)} ${u}</td><td>${lv ? { low: 'mało', mid: 'średnio', high: 'dużo' }[lv] : ''}</td></tr>`; };
     const nut = nr('Energia', nm.kcal, 'kcal') + nr('Tłuszcz', nm.fat, 'g', 'fat') + nr('w tym nasycony', nm.sat, 'g', 'saturated-fat') + nr('Węglowodany', nm.carbs, 'g') + nr('w tym cukier', nm.sugars, 'g', 'sugars') + nr('Błonnik', nm.fiber, 'g') + nr('Białko', nm.proteins, 'g') + nr('Sól', nm.salt, 'g', 'salt');
     const adds = ((p.kind === 'cosmetic' ? an.flags : an.additives) || []).map(a => `<details><summary><b>${esc([a.code, a.name].filter(Boolean).join(' '))}</b><span>${esc(a.level == null ? 'bez opisu' : low(LEVELS[a.level].label))}</span></summary><p>${esc(a.note || '')}</p></details>`).join('');
     const off = `${p.source === 'obf' ? OBF : OFF}/product/${encodeURIComponent(p.code)}`;
@@ -948,6 +952,7 @@
     if (n === 'scan') { if (A.current.screen === 'compare' && A.cmp.length < 3) A.cmpWaiting = Date.now(); A.openScanner(); return; }
     if (n === 'leave') { N.leave(); return; }
     if (n === 'look-old') { N.set(false); return; }
+    if (n === 'look-ok') { A.store.set('d-look-told', true); N.sheetEnd(); return; }
     if (n === 'undo') { if (undo) { back(undo.s); const c = undo.code; undo = null; A.$('toast').hidden = true; if (cur && cur.prod && cur.prod.code === c) { cur.taken = false; draw(); } else A.render(); } return; }
     if (!cur || !cur.prod) return;
     if (n === 'back') { history.back(); return; }
@@ -1006,5 +1011,10 @@
   }
   new MutationObserver(() => { if (A.$('scanner').hidden) A.$('scanner').classList.remove('dig'); paintBar(); }).observe(A.$('scanner'), { attributes: true, attributeFilter: ['hidden'] });
   new MutationObserver(() => A.$('scanner').classList.toggle('err', !A.$('scanErr').hidden)).observe(A.$('scanErr'), { attributes: true, attributeFilter: ['hidden'] });
+  /* 4.1.0: kto używał starego wyglądu, raz dowiaduje się o zmianie i od razu może do niego wrócić. */
+  if (!saved && !A.store.get('d-look-told', false) && A.store.get('onboarded', false)) addEventListener('load', () => setTimeout(() => {
+    if (N.sheetOpen() || !A.$('scanner').hidden || document.querySelector('dialog[open]')) return;
+    N.sheet(`${N.sheetTop('Lupka ma nowy wygląd')}<p class="n-lead">Na dole są Zakupy, Szukaj, Historia i Rodzina, a „Skanuj” jest zawsze po prawej. Twoje osoby, listy i ustawienia zostały.</p><p class="n-note">Karty i punkty są tylko w starym wyglądzie. Zmienisz to w każdej chwili w Rodzina, Ustawienia.</p>${btn('look-ok', 'Dobrze')}${btn('look-old', 'Wolę stary wygląd', true)}`, { label: 'Lupka ma nowy wygląd', onShut: () => A.store.set('d-look-told', true) });
+  }, navigator.webdriver ? 300 : 2100));
   dark();
 })();

@@ -1,7 +1,7 @@
 import { chromium } from 'playwright';
 const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 390, height: 844 } });
 p.on('pageerror', e => console.log('PAGEERR', e.message)); const ok = (c, m) => console.log((c ? '✓ ' : '✗ ') + m);
-await p.goto('http://localhost:8790/app/index.html');
+await p.goto('http://localhost:8790/app/index.html?wyglad=stary'); // ten test sprawdza stary wygląd
 await p.evaluate(() => { localStorage.setItem('dcn-started', '1'); });
 await p.goto('http://localhost:8790/app/index.html#/profil/osoby'); await p.waitForTimeout(800);
 await p.click('.pf-osoby [data-act=fam-add]'); await p.waitForTimeout(300);

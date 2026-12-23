@@ -345,7 +345,7 @@
         const dv = prod.nutriDerived || {};
         const row = (label, v, unit, key, dk) => {
           if (v == null) return '';
-          const lv = key ? nutrientLevel(key, v, prod.drink) : null, word = { low: 'mało', mid: 'średnio', high: 'dużo' }[lv];
+          const gf = key === 'saturated-fat' && goodFat(prod), lv = gf ? 'low' : key ? nutrientLevel(key, v, prod.drink) : null, word = gf && nutrientLevel(key, v, prod.drink) !== 'low' ? 'w porządku' : { low: 'mało', mid: 'średnio', high: 'dużo' }[lv];
           // 3.0.19: wartość wyliczona z innych (brak w bazie) – „najwyżej 1 g” i skąd ją wzięliśmy.
           const d = dk && dv[dk], val = d && d.kind === 'max' ? 'najwyżej ' + fmtNum(v) + ' ' + unit : fmtNum(v) + ' ' + unit;
           return `<tr><td>${lv ? `<span class="dot ${lv}"></span>` : '<span class="dot na"></span>'}${label}${word ? `<span class="lvl-word">${word}</span>` : ''}</td><td>${val}${d ? `<small class="nut-der">wyliczone: ${esc(d.from)}</small>` : ''}</td></tr>`;

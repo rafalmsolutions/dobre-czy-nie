@@ -7,7 +7,7 @@ const b = await chromium.launch(); let bad = 0; const ok = (c, n) => { console.l
 const BASE = 'http://localhost:8790/app/index.html';
 async function newPage({ until = '2099-12-31', share = 'ok', seed = {} } = {}) {
   const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }); await setup(ctx, {});
-  await ctx.route(/\/app\/config\.js(\?.*)?$/, r => { const body = fs.readFileSync(new URL('../app/config.js', import.meta.url), 'utf8').replace(/testPhaseUntil: '[^']*'/, `testPhaseUntil: '${until}'`).replace(/goatcounter: '[^']*'/, "goatcounter: ''"); r.fulfill({ body, contentType: 'text/javascript' }); });
+  await ctx.route(/\/app\/config\.js(\?.*)?$/, r => { const body = fs.readFileSync(new URL('../app/config.js', import.meta.url), 'utf8').replace('newLook: true', 'newLook: false').replace(/testPhaseUntil: '[^']*'/, `testPhaseUntil: '${until}'`).replace(/goatcounter: '[^']*'/, "goatcounter: ''"); r.fulfill({ body, contentType: 'text/javascript' }); });
   const page = await ctx.newPage(); page.errs = []; page.on('pageerror', e => page.errs.push(e.message));
   await page.addInitScript(([share, seed]) => {
     if (!sessionStorage.getItem('init')) { sessionStorage.setItem('init', '1'); localStorage.setItem('dcn-onboarded', 'true'); localStorage.setItem('dcn-d-perm-asked', 'true'); for (const [k, v] of Object.entries(seed)) localStorage.setItem('dcn-' + k, JSON.stringify(v)); }

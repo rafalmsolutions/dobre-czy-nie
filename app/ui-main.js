@@ -63,6 +63,7 @@
       case 'local-clear': A.clearLocal(); break;
       case 'rate-ing': A.rateIngredients(); break;
       case 'how': A.openDlg('howDlg'); break;
+      case 'look-new': A.N.set(true); break;
       case 'photo-open': A.openPhoto(); break;
       case 'complete': A.startComplete(); break;
       case 'fav-toggle': if (cur && cur.prod && A.toggleFav) { const on = A.toggleFav(cur.prod, cur.pm); el.classList.toggle('on', on); el.setAttribute('aria-pressed', String(on)); el.setAttribute('aria-label', on ? 'Usuń z ulubionych' : 'Dodaj do ulubionych'); A.toast(on ? 'Dodano do ulubionych. W Zakupach dodasz je jednym stuknięciem.' : 'Usunięto z ulubionych.'); } break;
@@ -169,6 +170,7 @@
   /* ---------- Start ---------- */
   window.addEventListener('hashchange', () => { depth++; if (A.stopDictation) A.stopDictation(); if (!A.$('scanner').hidden) A.closeScanner(true); A.render(); });
   async function boot() {
+    if (A.N && A.N.ready) await A.N.ready;
     document.body.classList.toggle('no-scores', !!A.profile.noScores);
     document.body.classList.toggle('shop-mode', A.quiet());
     const hadCfg = !!(A.cfg.levels && A.cfg.levels.levels);

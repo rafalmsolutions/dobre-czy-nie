@@ -1168,3 +1168,7 @@ div.ob-person{cursor:default}
 .fam-pill .ask-ic{color:#1F2E44}
 .famchip[data-t="ask"],.si-txt .famchip[data-t="ask"],.rc-why[data-t="ask"]{color:#33445C}
 .fam-alt.ask{border-color:#8FA0B8}.fam-alt.ask small{color:#33445C}.fam-alt.ask .fam-alt-ok{background:#D5DDE8;color:#1F2E44}.fam-alt.ask .fam-alt-ok svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4}
+
+/* 4.1.0: ekran ładowania w kolorach nowego wyglądu (klasę dodaje skrypt w index.html, zanim wczyta się aplikacja) */
+html.pre-n,html.pre-n .boot{background:#E3ECF6}html.pre-n .boot{color:#10243E}html.pre-n .boot :is(b,span){font-family:Outfit,system-ui,sans-serif;color:inherit}
+html.pre-d,html.pre-d .boot{background:#0B1626}html.pre-d .boot{color:#E3ECF6}html.pre-d .boot .lp-handle{stroke:#E3ECF6}

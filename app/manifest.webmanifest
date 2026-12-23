@@ -1,15 +1,15 @@
 {
   "name": "Lupka – przyjrzyj się, wybierz lepiej",
   "short_name": "Lupka",
-  "description": "Zeskanuj produkt i zobacz, czy pasuje do Ciebie i Twojej rodziny. Album, odkrywcy, półki zakupowe.",
+  "description": "Zeskanuj produkt i zobacz, czy pasuje do Ciebie i Twojej rodziny. Lista zakupów, zamienniki i historia.",
   "lang": "pl",
   "id": "/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#E8E9EB",
-  "theme_color": "#E8E9EB",
+  "background_color": "#E3ECF6",
+  "theme_color": "#E3ECF6",
   "categories": ["food", "health", "shopping"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },

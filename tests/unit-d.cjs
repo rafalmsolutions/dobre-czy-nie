@@ -299,5 +299,14 @@ ok(D.normalizeProduct({ code: '5900000000017', product_name: 'X' }, 'off').qchg 
 { // starszy iPhone (iOS poniżej 16.4) nie zna (?<=…) i (?<!…): jeden taki zapis zatrzymuje cały plik
   const dir = path.join(__dirname, '..', 'app'), bad = fs.readdirSync(dir).filter(f => f.endsWith('.js') && /\(\?<[=!]/.test(fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\/ .*$/gm, '')));
   ok(!bad.length, 'bez zapisów, których nie zna starszy iPhone: ' + bad.join()); }
+// 4.1.0: olej, orzechy i ryby – liczy się rodzaj tłuszczu, a nie gramy tłuszczu nasyconego.
+{ const F = (name, cats, fat, sat, o = {}) => P(Object.assign({ product_name_pl: name, categories_hierarchy: cats, ingredients_text_pl: name.toLowerCase(), nutriments: { fat_100g: fat, 'saturated-fat_100g': sat, sugars_100g: 1, salt_100g: 0.1 } }, o)), L = p => { const w = M(p, { watch: ['satfat'] }).watch[0]; return w.level + (w.good ? '+' : ''); };
+  ok(L(F('Oliwa z oliwek', ['en:olive-oils'], 100, 14)) === 'low+', 'oliwa: bez ostrzeżenia'); ok(L(F('Olej rzepakowy', ['en:vegetable-oils'], 100, 7)) === 'low+', 'olej rzepakowy: bez ostrzeżenia');
+  ok(L(F('Orzechy włoskie', ['en:nuts'], 65, 6.1)) === 'low+' && L(F('Makrela wędzona', ['en:mackerels'], 22, 5.5)) === 'low+', 'orzechy i makrela: bez ostrzeżenia');
+  ok(L(F('Olej kokosowy', ['en:coconut-oils'], 100, 87)) === 'high' && L(F('Masło', ['en:butters'], 82, 54)) === 'high', 'olej kokosowy i masło: dalej dużo');
+  ok(L(F('Czipsy', ['en:potato-crisps'], 33, 5.5)) === 'high' && L(F('Orzechy w czekoladzie', ['en:chocolate-nuts'], 38, 10, { nutriments: { fat_100g: 38, 'saturated-fat_100g': 10, sugars_100g: 45 } })) === 'high', 'czipsy i orzechy w czekoladzie: dalej dużo');
+  ok(L(F('Mieszanka orzechów', ['en:nuts'], 50, 9, { ingredients_text_pl: 'orzeszki ziemne, olej palmowy, sól' })) === 'high', 'orzechy z olejem palmowym: dalej dużo'); ok(L(F('Oliwa', [], 100, 14)) === 'low+' && L(F('Coś', ['en:nuts'], null, 6)) === 'high', 'bez kategorii patrzymy na nazwę; bez ilości tłuszczu nie zgadujemy');
+  ok(M(F('Oliwa z oliwek', ['en:olive-oils'], 100, 14), { watch: ['satfat'] }).pct >= M(F('Oliwa z oliwek', ['en:olive-oils'], 100, 14), {}).pct, 'oliwa: wynik nieobniżony przez tłuszcz'); }
+
 console.log(`unit-d: ${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

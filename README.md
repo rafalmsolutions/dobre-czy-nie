@@ -16,6 +16,16 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## Nowy wygląd dla wszystkich, stary do wyboru (23.12.2026, wersja 4.1.0)
+
+- **Domyślny jest nowy wygląd** (`CONFIG.newLook: true`). Kto woli stary, wybiera go w: Rodzina → Ustawienia → Wygląd. Powrót: Profil → Ustawienia → Wygląd aplikacji. Wybór (`dcn-look`) zostaje w telefonie; działają też linki `?wyglad=nowy` i `?wyglad=stary`. Osoby, listy i historia są wspólne, karty i punkty tylko w starym.
+- Dotychczasowi użytkownicy widzą raz okno „Lupka ma nowy wygląd” z przyciskiem „Wolę stary wygląd” (`dcn-d-look-told`).
+- **Wycofanie dla wszystkich:** wpisz `newLook: false` w `app/config.js`, podnieś wersję w `app/config.js` i `app/sw.js`, opublikuj. **Kod sprzed zmiany:** commit `3053aa8` (4.0.2, ostatnia wersja ze starym wyglądem jako domyślnym).
+- Ekran ładowania i pasek telefonu od razu w kolorach nowego wyglądu; pierwszy ekran czeka na style (najwyżej 1,5 s).
+- **Oliwa, oleje, orzechy, nasiona i ryby:** liczy się rodzaj tłuszczu (`goodFat` w `core.js`). Gdy nasycony to najwyżej 30% całego tłuszczu, nie ostrzegamy. Nie dotyczy produktów z olejem palmowym, tłuszczem utwardzonym albo dużą ilością cukru. Olej kokosowy i masło zostają bez zmian. W obu wyglądach.
+- **Ogólna ocena na 100** jest na odpowiedzi tylko wtedy, gdy nikt niczego nie ustawił. W pozostałych przypadkach czeka w „Pełnym składzie” i w porównaniu.
+- Polityka prywatności i instrukcja usuwania danych: nazwy ekranów z obu wyglądów.
+
 ## Większy skaner, czytelne porównanie i ruch w „Dlaczego?” (23.12.2026, wersja 4.0.3)
 
 Tylko nowy wygląd (poza szerszym wycinkiem dla ZXing, który działa w obu).

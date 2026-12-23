@@ -20,6 +20,11 @@
 <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;300;800;900&family=Mulish:wght@400;500;600;700;800&display=swap"></noscript>
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="d.css">
+<script>
+/* Od razu właściwe tło ekranu ładowania i wcześniejsze pobranie stylów wybranego wyglądu. O wyglądzie decyduje ui-n.js i CONFIG.newLook. */
+try{var L=JSON.parse(localStorage.getItem('dcn-look')||'""'),W=/[?&]wyglad=(nowy|stary)/.exec(location.search);if((W?W[1]:L)!=='stary'){var T=(JSON.parse(localStorage.getItem('dcn-settings')||'{}')||{}).theme,D=T==='dark'||(T!=='light'&&matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.className='pre-n'+(D?' pre-d':'');document.querySelector('meta[name=theme-color]').content=D?'#0B1626':'#E3ECF6';['n.css','n2.css'].forEach(function(h){var l=document.createElement('link');l.rel='preload';l.as='style';l.href=h;document.head.appendChild(l)})}}catch(e){}
+</script>
 </head>
 <body class="no-nav theme-d">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">

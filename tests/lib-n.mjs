@@ -17,8 +17,8 @@ export const DB = {
 };
 const COS = { [K.cos]: { product_name: 'Balsam do ciała', quantity: '200 ml', ingredients_text: 'Aqua, Glycerin, Parfum, Limonene, Linalool' } };
 export const FAM = [{ id: 'k', name: 'Kuba', p: { allergens: ['nuts'] } }, { id: 'o', name: 'Ola', p: { watch: ['sugar'] } }, { id: 'm', name: 'Marek', p: { diet: ['vegetarian'] } }];
-export async function mk(b, { me = {}, fam = [], vp = { width: 390, height: 844 }, look = 'nowy', off = [], dark = false, port = 8790, extra = {} } = {}) {
-  const ctx = await b.newContext({ viewport: vp, serviceWorkers: 'block', colorScheme: dark ? 'dark' : 'light', hasTouch: true }); await setup(ctx, {});
+export async function mk(b, { me = {}, fam = [], vp = { width: 390, height: 844 }, look = 'nowy', off = [], dark = false, port = 8790, extra = {}, newLook = false } = {}) {
+  const ctx = await b.newContext({ viewport: vp, serviceWorkers: 'block', colorScheme: dark ? 'dark' : 'light', hasTouch: true }); await setup(ctx, { newLook });
   await ctx.route(/fonts\.googleapis.*Outfit/, r => r.fulfill({ contentType: 'text/css', body: '' }));
   await ctx.route(/api\/v2\/product\/\d+/, r => { const u = r.request().url(), c = (u.match(/product\/(\d+)/) || [])[1], D = /beauty/.test(u) ? COS : DB; return r.fulfill({ json: D[c] ? { status: 1, code: c, product: { code: c, ...D[c] } } : { status: 0 } }); });
   await ctx.route(/\/data\/p\/.*\.json/, r => r.fulfill({ status: 404, body: '' })); await ctx.route(/\/data\/meta\.json/, r => r.fulfill({ json: { built: '2026-12-22', products: 5 } }));

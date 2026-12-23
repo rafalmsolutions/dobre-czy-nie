@@ -213,6 +213,16 @@ function nutrientLevel(key, value, drink) {
   return value <= lo ? 'low' : value > hi ? 'high' : 'mid';
 }
 
+/* 4.1.0: olej, oliwa, orzechy, nasiona i ryby mają na 100 g sporo tłuszczu nasyconego, bo w ogóle mają dużo tłuszczu, a zalecenia dla serca każą je wybierać.
+   Dla nich liczy się rodzaj tłuszczu: gdy nasycony to najwyżej 30% całego (olej kokosowy ma ok. 87%, masło 66%, oliwa 14%), nie ostrzegamy. */
+const GOOD_FAT_CATS = /^en:(vegetable-oils|olive-oils|[a-z-]+-oils|nuts|[a-z-]+-nuts|nuts-and-their-products|almonds|walnuts|hazelnuts|cashew-nuts|pistachios|peanuts|seeds|[a-z-]+-seeds|nut-butters|[a-z-]*(nut|almond|sesame|tahini)-?(butters|pastes)|tahini|fishes|[a-z-]+-fishes|fishes-and-their-products|[a-z-]*(salmons|herrings|mackerels|sardines|trouts|tunas|anchovies)|avocados|guacamoles)$/;
+const GOOD_FAT_NAME = /^ (oliwa|olej (rzepakow|lnian|slonecznikow|z pestek|sezamow)|orzech|orzeszki ziemne|migdal|nerkowc|pistacj|pestki |nasiona |siemie |tahini|losos|filet z lososia|sledz|makrela|sardynki|pstrag)/;
+function goodFat(prod) {
+  const nm = prod && prod.nutriments || {}; if (!prod || prod.kind === 'cosmetic' || prod.drink || nm.sat == null || !(nm.fat > 0) || nm.sat > nm.fat * 0.3) return false;
+  const cats = prod.categories || []; if (!(cats.length ? cats.some(c => GOOD_FAT_CATS.test(c)) : GOOD_FAT_NAME.test(' ' + fold(prod.name || '') + ' '))) return false;
+  const txt = cleanForMatch(prod.ingredients || ''); return !(nutrientLevel('sugars', nm.sugars, false) === 'high' || hasWords(txt, WORDS.hydrogenated) || txt.includes('palmow') || (prod.analysis || []).includes('en:palm-oil'));
+}
+
 function validBarcode(code) {
   if (!/^\d{8}$|^\d{12,14}$/.test(code)) return false;
   const d = code.split('').map(Number), check = d.pop();
@@ -323,6 +333,7 @@ function explain(prod, an) {
   } else add('i', 'Brak Nutri-Score w bazie, więc ta część nie wchodzi do oceny.');
   const nm = prod.nutriments || {};
   [['sugars', nm.sugars], ['salt', nm.salt], ['saturated-fat', nm.sat]].forEach(([k, v]) => {
+    if (k === 'saturated-fat' && goodFat(prod)) { if (nutrientLevel(k, v, prod.drink) !== 'low') add('+', `Większość tłuszczu jest nienasycona (nasycony: ${fmt(v)} z ${fmt(nm.fat)} g).`); return; }
     if (nutrientLevel(k, v, prod.drink) === 'high') add('-', `Dużo ${NUTRIENT_WORDS[k]}: ${fmt(v)} g na 100 ${prod.drink ? 'ml' : 'g'}.`);
   });
   if (nm.proteins != null && nm.proteins >= 12) add('+', `Dużo białka: ${fmt(nm.proteins)} g na 100 g.`);
@@ -646,7 +657,7 @@ function matchProfile(prod, an, profile) {
         return;
       }
       if (k === 'satfat') {
-        const v = prod.nutriments && prod.nutriments.sat, lv = nutrientLevel('saturated-fat', v, prod.drink);
+        const v = prod.nutriments && prod.nutriments.sat, lv = goodFat(prod) ? 'low' : nutrientLevel('saturated-fat', v, prod.drink);
         if (lv === 'high') fail('Dużo tłuszczów nasyconych', `${fmtG(v)} g na 100 ${prod.drink ? 'ml' : 'g'}`); else if (lv == null) unknown('Dużo tłuszczów nasyconych');
         return;
       }
@@ -736,10 +747,10 @@ function goalInsights(prod, an, goals) {
         if (nm.kcal && nm.kcal > 0) { const share = Math.round(nm.proteins * 4 / nm.kcal * 100); if (share >= 20) add('+', `${share}% energii pochodzi z białka.`); }
       }
     } else if (key === 'cholesterol') {
-      limit = lvl('saturated-fat', nm.sat) || 'unknown';
+      limit = goodFat(prod) ? 'low' : lvl('saturated-fat', nm.sat) || 'unknown';
       if (limit === 'high') add('-', `Dużo tłuszczów nasyconych: ${f(nm.sat)} g na ${per} (powyżej ${drink ? '2,5' : '5'} g).`);
       else if (limit === 'mid') add('i', `Średnio tłuszczów nasyconych: ${f(nm.sat)} g na ${per}.`);
-      else if (limit === 'low') add('+', 'Mało tłuszczów nasyconych.');
+      else if (limit === 'low') add('+', goodFat(prod) ? 'Większość tłuszczu jest nienasycona.' : 'Mało tłuszczów nasyconych.');
       if (hasWords(txt, WORDS.hydrogenated)) { add('-', 'Tłuszcz utwardzony w składzie.'); limit = 'high'; }
       if (nm.fiber != null && nm.fiber >= 6) add('+', `Dużo błonnika: ${f(nm.fiber)} g na ${per}.`);
       if (hasWords(txt, CHOLESTEROL_PLUS_WORDS)) add('+', 'Zawiera owies lub sterole roślinne. Dla obu UE dopuszcza oświadczenie o obniżaniu cholesterolu, przy odpowiedniej dziennej ilości.');
@@ -994,7 +1005,7 @@ function watchInsights(prod, an, watch) {
   const adds = (an && an.additives) || [];
   return (watch || []).map(key => {
     const w = WATCH.find(x => x.key === key); if (!w) return null;
-    let level = null, value = '', note = '';
+    let level = null, value = '', note = '', good = false;
     if (key === 'sugar') {
       level = nutrientLevel('sugars', nm.sugars, drink); if (nm.sugars != null) value = gv('sugars', nm.sugars);
       if (level === 'low' && folded.includes('syrop')) { level = 'mid'; note = 'syrop w składzie'; }
@@ -1002,6 +1013,7 @@ function watchInsights(prod, an, watch) {
       level = nutrientLevel('salt', nm.salt, drink); if (nm.salt != null) value = gv('salt', nm.salt);
     } else if (key === 'satfat') {
       level = nutrientLevel('saturated-fat', nm.sat, drink); if (nm.sat != null) value = gv('sat', nm.sat);
+      if (level && level !== 'low' && goodFat(prod)) { level = 'low'; good = true; note = 'Większość tłuszczu w tym produkcie jest nienasycona.'; }
       if (hasWords(txt, WORDS.hydrogenated)) { level = 'high'; note = 'tłuszcz utwardzony w składzie'; }
     } else if (key === 'kcal') {
       if (nm.kcal != null) { const [lo, hi] = KCAL_T[drink ? 'drink' : 'food']; level = nm.kcal <= lo ? 'low' : nm.kcal > hi ? 'high' : 'mid'; value = `${Math.round(nm.kcal)} kcal na ${per}`; }
@@ -1029,9 +1041,9 @@ function watchInsights(prod, an, watch) {
     const fx = w.fx || WATCH_FX[w.kind];
     const delta = level == null ? 0 : fx[level];
     const cap = level == null ? (w.kind === 'more' ? null : WATCH_CAP.unknown) : w.noCap ? null : (w.kind === 'limit' && WATCH_CAP[level] != null ? WATCH_CAP[level] : w.kind === 'contains' && level === 'yes' ? WATCH_CAP.yes : null);
-    const word = level == null ? 'brak danych' : (w.words && w.words[level]) || WATCH_WORD[w.kind][level];
+    const word = level == null ? 'brak danych' : good ? 'w porządku' : (w.words && w.words[level]) || WATCH_WORD[w.kind][level];
     if (level != null && w.note && !note) note = w.note;
-    return { key, label: w.label, kind: w.kind, icon: w.icon, level, word, value, note, delta, cap };
+    return { key, label: w.label, kind: w.kind, icon: w.icon, level, word, value, note, delta, cap, good };
   }).filter(Boolean);
 }
 function personalMatch(prod, an, profile) {

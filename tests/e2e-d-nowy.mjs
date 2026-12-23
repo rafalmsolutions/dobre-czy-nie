@@ -39,7 +39,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
 
 // 1. Bez włączenia nic się nie zmienia; link włącza i wyłącza.
 { const p = await mk(b, { fam: FAM, off, look: '' }); await p.go(K.krem);
-  ok(await p.locator('.n').count() === 0 && await p.locator('.d-hero').count() === 1 && !(await p.evaluate(() => document.body.className)).includes('look-n') && await p.locator('link[href="n.css"], #nDigits').count() === 0, 'domyślnie stary wygląd, bez nowych stylów i przycisków');
+  ok(await p.locator('.n').count() === 0 && await p.locator('.d-hero').count() === 1 && !(await p.evaluate(() => document.body.className)).includes('look-n') && await p.locator('link[rel=stylesheet][href="n.css"], #nDigits').count() === 0, 'przy newLook: false stary wygląd, bez nowych stylów i przycisków');
   await p.goto(p.U + '?wyglad=nowy#/p/' + K.krem); await p.waitForTimeout(1300);
   ok(await h1(p) === 'Nie dla Kuby' && !/wyglad/.test(p.url()) && await LS(p, 'look') === 'nowy', 'link ?wyglad=nowy włącza nowy wygląd i znika z adresu');
   await p.goto(p.U + '#/rodzina/ustawienia'); await p.waitForTimeout(400); await p.click('[data-n=look-old]'); await p.waitForTimeout(1300); await p.go(K.krem);
@@ -79,7 +79,7 @@ const LS = (p, k) => p.evaluate(x => JSON.parse(localStorage.getItem('dcn-' + x)
 { let p = await mk(b, { me: { allergens: ['nuts'], watch: ['sugar'], diet: ['vegetarian'] } }); await p.go(K.krem, 1700);
   ok(await h1(p) === 'Nie dla Ciebie' && (await tiles(p)).join(' | ') === 'no:Orzechy są, a masz alergię | warn:Cukier dużo, 56,3 g | yes:Mięso nie ma', 'jedna osoba: powody zamiast imion: ' + (await tiles(p)).join(' | ')); await p.context().close();
   p = await mk(b, {}); await p.go(K.krem); ok(await h1(p) === 'Dużo cukru i tłuszczu' && /Zamiennik/.test(await foot(p)), 'nowa osoba: ' + await h1(p)); await p.go(K.full); ok(await h1(p) === 'Nic w nadmiarze' && /Czego nie jesz\?/.test(await foot(p)), 'nowa osoba, spokojny produkt'); await p.context().close();
-  p = await mk(b, { me: { diet: ['vegetarian'] } }); await p.go(K.krem); ok(/^Pasuje, ocena \d+ na\s100$/.test(await h1(p)) && /Ogólna ocena składu: \d+ na 100/.test(one(await p.innerText('.n'))), 'zielona odpowiedź nie ukrywa słabej oceny składu'); await p.context().close();
+  p = await mk(b, { me: { diet: ['vegetarian'] } }); await p.go(K.krem); ok(/^Pasuje, ocena \d+ na\s100$/.test(await h1(p)) && !/Ogólna ocena składu/.test(one(await p.innerText('.n'))), 'zielona odpowiedź nie ukrywa słabej oceny składu (w nagłówku, bez osobnego paska)'); await p.context().close();
   p = await mk(b, { fam: FAM, off, me: { noScores: true } }); await p.go(K.krem); const t = await tiles(p); ok(t[0] === 'no:Kuba orzechy laskowe' && t.includes('plain:Cukier 56,3 g w 100 g') && !/dużo cukru/.test(t.join()), 'tryb bez ocen: ' + t.join(' | ')); await p.context().close();
   p = await mk(b, { me: { cosmetic: ['fragrance'] } }); await p.go(K.cos); ok(await h1(p) === 'Uwaga, zapachy' && /limonene, linalool|parfum/i.test((await tiles(p))[0]), 'kosmetyk: ' + (await tiles(p)).join()); await p.context().close();
   p = await mk(b, { fam: FAM, off }); await p.go(K.cos); ok(await h1(p) === 'Sprawdź etykietę' && !/Pasuje/.test(one(await p.innerText('.n'))), 'kosmetyk i alergia: nie udajemy, że sprawdziliśmy'); await p.context().close();

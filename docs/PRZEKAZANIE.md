@@ -50,7 +50,7 @@ repozytorium https://github.com/rafalmsolutions/dobre-czy-nie (publiczne). Tam, 
     ui-complete.js        uzupełnianie brakujących danych
     ui-compare.js         porównanie i wyszukiwarka
     ui-main.js            obsługa kliknięć (data-act), formularzy i klawiatury
-    ui-n.js, n.css, img/n/  NOWY WYGLĄD (3.0.36): skaner i odpowiedź; działa tylko po wejściu z linku ?wyglad=nowy (klucz dcn-look) albo przy newLook: true w config.js
+    ui-n.js, n.css, img/n/  NOWY WYGLĄD (3.0.36): skaner i odpowiedź; od 4.1.0 domyślny dla wszystkich (newLook: true w config.js); stary do wyboru w Ustawieniach (klucz dcn-look, linki ?wyglad=nowy i ?wyglad=stary)
     sw.js                 service worker aplikacji (VERSION = 'lupka-3.0.12')
     manifest.webmanifest, achievements.json, icon*.png, sfx/*.mp3 (CC0), img/cat/*.webp (zdjęcia kategorii)
   d/                      stary adres (przekierowanie)
