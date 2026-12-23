@@ -13,22 +13,26 @@ const GROUPS = [['dairy', 'Nabiał'], ['breakfast', 'Śniadanie'], ['meat', 'Mi�
 /* Alkoholu nie oceniamy na stronie (zasada z CLAUDE.md: bez nagród za alkohol). */
 const SKIP = new Set(['en:beers']);
 /* Produkt z innej półki, który w bazie trafił do tej kategorii. */
-const WRONG = { 'en:cheeses': /skyr|jogurt|yog/i, 'en:nuts': /płatk|platk|owsian|musli|granol|baton/i, 'en:breads': /tarta/i, 'en:chocolates': /cacao|kakao/i, 'en:prepared-meats': /sałatk/i };
-const FOREIGN = /[éèêëàâäçîïôöûùüßñåøæœ]|[\u0400-\u04FF]/i;
-const FOREIGN_W = /\b(frais|plein|sans|sel|sucre|ajout[eé]?|lait|blanc|nature|avec|integrale|con|fiocchi|avena|galletas|muesli|added|sugar|flavour|jelly|mit|und|ohne)\b/i;
+const WRONG = { 'en:cheeses': /skyr|jogurt|yog/i, 'en:nuts': /płatk|platk|owsian|musli|granol|baton/i, 'en:breads': /tarta/i, 'en:chocolates': /cacao|kakao/i, 'en:prepared-meats': /sałatk/i,
+  'en:butters': /orzech/i, 'en:dairy-desserts': /twar[oó]g|skyr|jogurt (naturalny|typu)/i, 'en:sauces': /hummus/i, 'en:sweet-spreads': /dżem|\bmus\b|kakao|galaretk|frulove|powid|konfitur|kapust|wiśnia|owocow/i, 'en:mueslis': /^mus\b|^drugie śniadanie/i,
+  'en:legumes': /orzesz|fasolka szparag/i, 'en:soups': /passata/i, 'en:meals': /^(kuskus|couscous|pierogi)/i, 'en:creams': /bita śmietana/i, 'en:salty-snacks': /^original$/i, 'en:sodas': /yerbata/i };
+/* W napojach gazowanych „najlepszy” nie może mieć tyle cukru co zwykła cola. */
+const MAX_SUGAR = { 'en:sodas': 5 };
+const FOREIGN = /[éèêëàâäçîïôöûùüßñåøæœčěřšžýáíůú]|[\u0400-\u04FF]/i;
+const FOREIGN_W = /\b(frais|plein|sans|sel|sucre|ajout[eé]?|lait|blanc|nature|avec|integrale|con|fiocchi|avena|galletas|muesli|added|sugar|flavour|jelly|mit|und|ohne|butter|tuna|chunks|brine|olio|olive|oil|extravergine|lentilles|champignons|dattelcherrytomaten|couscous|powder)\b/i;
 const NEED_SUGAR = new Set(['en:yogurts', 'en:milks', 'en:quarks', 'en:dairy-desserts', 'en:fruit-juices', 'en:jams', 'en:biscuits', 'en:chocolates', 'en:mueslis']);
 /** Czy produkt może stać na liście najlepszych: polska nazwa, właściwa półka, wartości możliwe w tej kategorii. */
 const okName = (key, p) => !!p.name && !FOREIGN.test(p.name) && !FOREIGN_W.test(p.name) && !/\*{2}/.test(p.name) && !(WRONG[key] && WRONG[key].test(p.name));
-const okData = (key, group, p) => !(NEED_SUGAR.has(key) && p.sugars === 0) && !(group === 'meat' && key !== 'en:fishes' && key !== 'en:fresh-meats' && p.salt === 0);
+const okData = (key, group, p) => !(key === 'en:dried-fruits' && p.sugars != null && p.sugars < 10) && !(NEED_SUGAR.has(key) && p.sugars === 0) && !(group === 'meat' && key !== 'en:fishes' && key !== 'en:fresh-meats' && p.salt === 0);
 /** Najlepszy skład nie może oznaczać „dużo cukru”. Gdy na półce prawie nic innego nie ma, zostaje pierwotna lista. */
 function pickTop(key, group, list, hiSugar, max) {
   const base = list.filter(p => okName(key, p) && okData(key, group, p));
-  const low = base.filter(p => p.sugars == null || p.sugars <= hiSugar);
+  const lim = Math.min(hiSugar, MAX_SUGAR[key] || hiSugar), low = base.filter(p => p.sugars == null || p.sugars <= lim);
   return (low.length >= 3 ? low : base).slice(0, max);
 }
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const calm = s => { s = String(s || '').trim(); return /[a-ząćęłńóśźż]/.test(s) || s.replace(/[^A-ZĄĆĘŁŃÓŚŹŻ]/g, '').length < 5 ? cap(s) : cap(s.toLowerCase()); };
-const brandName = s => { s = calm(String(s || '').replace(/^[a-z]{2}:/, '')); return /^carrefour/i.test(s) ? 'Carrefour' : s; };
+const brandName = s => { s = calm(String(s || '').replace(/^[a-z]{2}:/, '')); if (/^[a-ząćęłńóśźż0-9]+(-[a-ząćęłńóśźż0-9]+)+$/i.test(s) && s.slice(1) === s.slice(1).toLowerCase()) s = s.replace(/-/g, ' '); return /^carrefour/i.test(s) ? 'Carrefour' : s; };
 
 /* ---------- Drobne ---------- */
 const icon = (k, cls) => ART[k.key] ? `<img class="${cls || ''}" src="/app/img/n/${ART[k.key]}.webp" alt="" width="240" height="240" loading="lazy">` : `<span class="lt ${cls || ''}" aria-hidden="true">${esc(k.label.charAt(0).toLowerCase())}</span>`;
@@ -45,9 +49,10 @@ const CAT_CSS = `.hr{display:grid;grid-template-columns:1fr 1fr;gap:var(--m)}.hr
 const INDEX_CSS = `${CAT_CSS}
 .ff{display:flex;align-items:center;gap:.8rem;min-height:4rem;padding:0 1.5rem;border-radius:99px;background:var(--page)}.ff svg{width:1.6rem;flex:none}.ff path{fill:none;stroke:var(--ink);stroke-width:3;stroke-linecap:round}.ff input{flex:1;min-width:0;height:4rem;border:0;background:none;font:600 1.25rem Outfit,system-ui,sans-serif;color:var(--ink)}.ff input::placeholder{color:#48607C;opacity:1}.ff input:focus{outline:0}.ff:focus-within{outline:4px solid var(--ink);outline-offset:2px}html:not(.js) .ff{display:none}.nof{padding:1rem 1.25rem;font-size:1.3125rem;font-weight:600}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--m)}.two>div{display:flex;flex-direction:column;gap:.5rem;padding:clamp(1.25rem,2vw,2rem);border-radius:var(--r);background:var(--scan)}.two>.w{background:var(--warn)}.two h2{font-size:clamp(1.4rem,2vw,1.9rem);line-height:1.08;padding-bottom:.75rem}.two a{display:block;margin-top:auto;padding:.5rem 0;text-decoration:none}.two a b{display:block;font-size:clamp(3.2rem,6vw,6rem);line-height:.95;letter-spacing:-.045em}.two a span{font-weight:600;line-height:1.2;display:block}.two a:hover span{text-decoration:underline;text-underline-offset:.25em}
+.js .two>div{animation:kaf .55s .1s var(--sp) both}.js .two>.w{animation-delay:.2s}@keyframes kaf{from{transform:translateY(22px) scale(.96)}}.tw a.wraca{animation:wraca .3s var(--sp) !important;animation-timeline:auto !important}@keyframes wraca{from{transform:scale(.85)}}
 .gr{padding-top:clamp(3rem,5.5vw,5rem)}.gr h2{padding:0 1.25rem 1.25rem;font-size:clamp(2rem,3.6vw,3.5rem)}
 @media (max-width:900px){.two{gap:8px}.gr h2{padding-left:.75rem}.ff{padding:0 1.1rem;min-height:3.5rem}.ff input{height:3.5rem;font-size:1.125rem}}`;
-const INDEX_JS = `(()=>{const f=document.getElementById('szukaj'),no=document.getElementById('nic'),z=s=>s.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ł/g,'l');f.addEventListener('input',()=>{const q=z(f.value.trim());let n=0;document.querySelectorAll('.gr').forEach(g=>{let m=0;g.querySelectorAll('.tw a').forEach(a=>{const ok=!q||z(a.dataset.n).includes(q)||z(g.dataset.g).includes(q);a.hidden=!ok;if(ok)m++});g.hidden=!m;n+=m});no.hidden=!!n})})();`;
+const INDEX_JS = `(()=>{const f=document.getElementById('szukaj'),no=document.getElementById('nic'),z=s=>s.toLowerCase().normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').replace(/ł/g,'l');f.addEventListener('input',()=>{const q=z(f.value.trim());let n=0;document.querySelectorAll('.gr').forEach(g=>{let m=0;g.querySelectorAll('.tw a').forEach(a=>{const ok=!q||z(a.dataset.n).includes(q)||z(g.dataset.g).includes(q);if(a.hidden&&ok)a.classList.add('wraca');a.hidden=!ok;if(ok)m++});g.hidden=!m;n+=m});no.hidden=!!n})})();`;
 
 function indexBody(cats, day) {
   const n = cats.reduce((s, k) => s + k.n, 0), pick = l => { const g = new Set(); return l.filter(k => !g.has(k.group) && g.add(k.group)).slice(0, 3); };
@@ -68,6 +73,7 @@ ${end('Te same półki, ułożone dla Twojej rodziny.', 'Skanuj', '/app/')}
 const SHELF_CSS = `${CAT_CSS}
 .hi{width:9rem;border-radius:2rem;background:var(--sec)}.hi.lt{font-size:5rem}
 .po{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1.35fr 1fr;gap:var(--m)}.pr{position:relative;display:flex;flex-direction:column;gap:.35rem;min-width:0;padding:1.5rem 1.6rem;border-radius:var(--r);background:var(--card);text-decoration:none;transition:background-color .2s}.pr b{font-size:clamp(1.25rem,1.7vw,1.6rem);line-height:1.12;letter-spacing:-.015em;overflow-wrap:anywhere}.pr span{font-size:1rem;line-height:1.35}.pr .s{margin-top:auto;padding-top:1rem;font-size:clamp(2.75rem,5vw,4.75rem);font-weight:700;line-height:.9;letter-spacing:-.045em}.pr .s small{font-size:1rem;font-weight:600;letter-spacing:0;margin-left:.4rem}.pr:first-child{grid-column:1/-1;background:var(--scan);padding-right:clamp(8rem,15vw,14rem)}.pr:first-child b{font-size:clamp(1.6rem,2.7vw,2.6rem);line-height:1.04}.pr:first-child .s{font-size:clamp(4rem,8.5vw,8rem)}.pr img,.pr .ic{position:absolute;right:1.25rem;bottom:1.25rem;width:4.5rem;height:4.5rem;object-fit:contain;border-radius:1.25rem;background:#fff}.pr .ic{background:var(--sec);aspect-ratio:1}.pr .ic.lt{font-size:2.6rem}.pr:first-child img,.pr:first-child .ic{width:clamp(6rem,12vw,11rem);height:clamp(6rem,12vw,11rem);border-radius:2rem}.pr.lo:first-child{background:var(--warn)}.pr:hover{background:var(--sec)}.pr:first-child:hover{background:#84DDA3}.pr.lo:first-child:hover{background:#F5C638}
+.js .pr{animation:kaf .55s calc(var(--i)*80ms + .1s) var(--sp) both}.js .pr img,.js .pr .ic{animation:ikp .6s calc(var(--i)*80ms + .3s) var(--sp) both}@keyframes kaf{from{transform:translateY(22px) scale(.96)}}@keyframes ikp{from{transform:scale(.5) rotate(-14deg)}}
 .rs{display:grid;gap:8px;padding:0;list-style:none}.rs a{display:grid;grid-template-columns:4.5rem 1.2fr 1fr auto;align-items:center;gap:1.25rem;padding:.8rem 1.6rem .8rem .8rem;border-radius:2rem;background:var(--card);text-decoration:none;transition:background-color .2s}.rs a:hover{background:var(--scan)}.rs img,.rs .ic{width:4.5rem;height:4.5rem;object-fit:contain;border-radius:1.25rem;background:#fff}.rs .ic{background:var(--sec)}.rs .lt{font-size:2.6rem}.rs b{display:block;font-size:1.25rem;line-height:1.2;font-weight:600}.rs span{font-size:1rem}.rs .s{font-size:2.25rem;font-weight:700;letter-spacing:-.03em;line-height:1}
 .vd{display:flex;gap:var(--m);min-height:17rem}.vd>div{flex:var(--w) 1 0;min-width:9.5rem;display:flex;flex-direction:column;justify-content:space-between;padding:1.5rem 1.6rem;border-radius:var(--r);background:var(--c)}.vd b{font-size:clamp(2.75rem,5vw,5rem);line-height:.9;letter-spacing:-.045em}.vd span{font-weight:600;line-height:1.2}
 .ti{display:grid;grid-template-columns:repeat(auto-fit,minmax(18rem,1fr));gap:var(--m)}.ti>div{display:flex;flex-direction:column;gap:.75rem;padding:clamp(1.5rem,2.4vw,2.25rem);border-radius:var(--r);background:var(--soft)}.ti>:nth-child(2){background:var(--warn)}.ti>:nth-child(3){background:var(--sec)}.ti b{font-size:clamp(3.5rem,6vw,6rem);line-height:.9;letter-spacing:-.045em}.ti h3{line-height:1.12}.ti p{max-width:38rem}
@@ -86,7 +92,7 @@ function shelfBody(k, all, day) {
     ['Czy ta lista uwzględnia alergie?', 'Nie. To ogólna ocena składu, taka sama dla wszystkich. W aplikacji ta sama półka jest ułożona dla Twojej rodziny: produkty z alergenami trafiają na koniec, z podanym powodem. Przy alergii zawsze sprawdź etykietę.'],
     ['Czego nie ma na liście najlepszych?', `Pomijamy produkty z dużą ilością cukru, z nazwą w obcym języku i z danymi, które wyglądają na błąd. Oceniamy ${k.n} z ${k.sample} najpopularniejszych produktów, bo reszta nie ma w bazie pełnych danych.`]
   ].filter(Boolean);
-  const prod = (p, i) => `<a class="pr${p.score < 50 ? ' lo' : ''}" href="/app/#/p/${esc(p.code)}"><b>${nb(esc(p.name))}</b><span>${esc(who(p))}</span>${i ? '' : `<span>${facts(p, unit)}</span>`}<span class="s">${p.score}<small>na 100</small></span>${pic(k, p)}</a>`;
+  const prod = (p, i) => `<a class="pr${p.score < 50 ? ' lo' : ''}" style="--i:${i}" href="/app/#/p/${esc(p.code)}"><b>${nb(esc(p.name))}</b><span>${esc(who(p))}</span>${i ? '' : `<span>${facts(p, unit)}</span>`}<span class="s">${p.score}<small>na 100</small></span>${pic(k, p)}</a>`;
   return `<section class="hr"><div class="hl"><p class="crumb"><a href="/kategorie/">Najlepszy skład</a></p>${icon(k, 'hi')}
 <h1>${esc(k.label)}: które wybrać?</h1>
 <p class="lead">${best ? nb(`Najwyższą ocenę składu ma ${esc(best.name)}${best.brand ? ` (${esc(best.brand)})` : ''}. `) : ''}${nb(`Dobrą ocenę ma ${k.good}% z ${k.n} produktów, które sprawdziliśmy.`)}</p>

@@ -231,7 +231,7 @@ function validBarcode(code) {
 }
 
 /** Marka do pokazania: pierwsza z listy, bez znacznika języka z bazy („xx:Fruvita”), od wielkiej litery. */
-function brandLabel(v) { const s = String(v || '').split(',')[0].replace(/^\s*[a-z]{2}:/, '').trim(); return /^[a-ząćęłńóśźż]+(\s|$)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
+function brandLabel(v) { const s = String(v || '').split(',')[0].replace(/^\s*[a-z]{2}:/, '').trim().replace(/^[a-ząćęłńóśźż0-9]+(-[a-ząćęłńóśźż0-9]+)+$/, x => x.replace(/-/g, ' ')); return /^[a-ząćęłńóśźż]+(\s|$)/.test(s) ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
 function normalizeProduct(p, source) {
   const kind = source === 'obf' ? 'cosmetic' : 'food';
   // 3.0.16: znak ℮ (ilość szacunkowa) z etykiety trafia do bazy jako „℮” albo „e” – „400 g e” → „400 g”.

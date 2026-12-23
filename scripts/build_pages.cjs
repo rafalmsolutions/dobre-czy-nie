@@ -116,8 +116,9 @@ const page = ({ path: p, title, desc, h1, kick, lead, body, ld, crumbs, ogImage,
 <meta name="twitter:card" content="summary_large_image">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700&display=swap">
-<style>${raw ? W.BASE_CSS + '\n' + W.BIG_CSS + '\n' + css : W.BASE_CSS + '\n' + CSS}</style>
-<script>document.documentElement.classList.add('js')</script>
+<style>${raw ? W.BASE_CSS + '\n' + W.BIG_CSS + '\n' + css : W.BASE_CSS + '\n' + CSS}
+${W.RUCH_CSS}</style>
+<script>document.documentElement.classList.add('js');${W.RUCH_JS}</script>
 <script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@graph': [].concat(ld || [], crumbs ? [{ '@type': 'BreadcrumbList', itemListElement: crumbs.map(([u, n], i) => ({ '@type': 'ListItem', position: i + 1, name: n, item: BASE + u })) }] : []) }).replace(/</g, '\\u003c')}</script>
 </head>
 <body>
@@ -303,7 +304,7 @@ function loadCategory(c) {
   const scored = all.filter(r => r.pr.name && r.an.score != null && r.an.parts.length >= 2);
   if (scored.length < MIN_SCORED) return null;
   const seen = new Set();
-  const row = r => ({ code: r.pr.code, name: K.calm(r.pr.name), brand: K.brandName(r.pr.brand), qty: r.pr.quantity, sugars: r.pr.nutriments.sugars, salt: r.pr.nutriments.salt, protein: r.pr.nutriments.proteins, adds: r.an.additivesKnown ? r.an.additives.length : null, score: r.an.score, image: r.pr.image });
+  const row = r => ({ code: r.pr.code, name: K.calm(r.pr.name), brand: K.brandName(r.pr.brand), qty: String(r.pr.quantity || '').replace(/\s*unknown/i, ''), sugars: r.pr.nutriments.sugars, salt: r.pr.nutriments.salt, protein: r.pr.nutriments.proteins, adds: r.an.additivesKnown ? r.an.additives.length : null, score: r.an.score, image: r.pr.image });
   const list = scored.filter(r => looksPolish(r.pr.name)).sort((a, b) => b.an.score - a.an.score || b.scans - a.scans).map(row)
     .filter(p => { const k = nameKey(p.name) + '|' + nameKey(p.brand); if (seen.has(k)) return false; seen.add(k); return true; });
   const top = K.pickTop(c.key, c.group, list, C.THRESH.sugars[scored.filter(r => r.pr.drink).length > scored.length / 2 ? 'drink' : 'food'][1], TOP_N);

@@ -25,6 +25,8 @@
   ul,ol{padding-left:1.25rem}li{margin:.35rem 0}
   @media (max-width:900px){h1,h1+.muted{padding-left:.75rem;padding-right:.75rem}section{grid-template-columns:minmax(0,1fr);padding:1.5rem 1.25rem;border-radius:32px}section>*,section>h2{grid-column:1;grid-row:auto}section>h2{margin-bottom:.9rem}.top{padding:0 .5rem 10px}.back{padding:0 1.1rem;font-size:1rem}}
   @media (max-width:360px){.logo b{display:none}}
+  @media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-old(root){animation:vt-o .16s ease-in both}::view-transition-new(root){animation:vt-n .38s .08s cubic-bezier(.2,.8,.2,1) both}}
+  @keyframes vt-o{to{opacity:0}}@keyframes vt-n{from{opacity:0;transform:translateY(20px)}}
 </style>
 </head>
 <body>

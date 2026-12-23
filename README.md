@@ -31,7 +31,7 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - **Najlepszy skład** (`/kategorie/`) od nowa: spis półek z wyszukiwaniem, „Tu łatwo o dobry skład” i „Tu wybieraj uważnie”; strona półki z trzema najlepszymi, dalszą listą, wynikiem całej półki i tym, na co patrzeć na etykiecie. Kod: `scripts/kategorie.cjs`.
 - Lista najlepszych pomija: produkty z innej półki (skyr w serach, płatki w orzechach), nazwy obcojęzyczne, wartości niemożliwe (sok z 0 g cukru) i produkty z dużą ilością cukru. Piwa nie ma na stronie (bez nagród za alkohol).
 - **Lupka czy Yuka** od nowa, dane sprawdzone 23.12.2026. **Polityka prywatności i usuwanie danych:** nowy układ, tekst bez zmian.
-- Wejścia przy przewijaniu na stronie głównej robi sam CSS (`animation-timeline`) i tylko przesuwa elementy. Treść nigdy nie jest ukryta, nawet gdy animacja nie działa.
+- **Ruch na stronie** (`scripts/ruch.css`, `scripts/ruch.js`): łagodne przejścia między stronami, ikonka półki przelatuje z kafla na stronę półki i z powrotem, pytania rozwijają się płynnie, kafle reagują na dotyk, wejścia przy przewijaniu tylko przesuwają (treść nigdy nie jest ukryta). Przy „ogranicz ruch” w telefonie wszystko stoi. Ekrany w „Jak działa” zmieniają się same tylko jedną rundę. Ten sam CSS i skrypt są wklejone w `index.html`.
 - **Zostań testerem** od nowa: data końca 14 dni, trzy kroki z „Zrobione” (zapis tylko w telefonie), osobny komunikat na iPhonie. Strona powstaje w `build_pages.cjs`; kopia w `testuj/index.html` jest na zapas, po zmianie przebuduj ją i skopiuj.
 - Liczby w pytaniu „Skąd są dane” (37 058 i 8977) trzeba co jakiś czas odświeżyć z `data/meta.json` (`products`, `ingOk`).
 
