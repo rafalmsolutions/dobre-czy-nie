@@ -193,7 +193,7 @@
 
   /* ---------- „Dodaj skład dla innych”: dopiero po odpowiedzi, za osobną zgodą ---------- */
   F.card = cur => {
-    if (!shot || shot.code !== cur.prod.code || !shot.base || cur.taken || !cur.local || !(A.sendLabel && A.sendLabel.can())) return '';
+    if (!shot || shot.code !== cur.prod.code || !shot.base || cur.taken || !(cur.local || cur.prod.localIngr) || !(A.sendLabel && A.sendLabel.can())) return '';
     return shot.sent ? `<div class="n-give done" role="status"><span><b>Wysłane, dziękujemy</b><small>inni zobaczą ten skład</small></span>${ic(CHECK)}</div>` : `<button class="n-give" type="button" data-f="give"><span><b>Dodaj skład dla innych</b><small>wyślemy to zdjęcie do otwartej bazy</small></span>${ic(GO)}</button>`;
   };
   const give = () => N.sheet(`${N.sheetTop('Wysłać to zdjęcie?')}<img class="n-shot" src="${shot.url || (shot.url = URL.createObjectURL(shot.blob))}" alt="Twoje zdjęcie składu"><ul class="n-rules"><li>Zdjęcie i\u00a0ten skład będą publiczne w\u00a0Open Food Facts.</li><li>Nie wysyłamy imion ani alergii.</li><li>Sprawdź, czy na zdjęciu nie ma nikogo ani niczego prywatnego.</li></ul>
