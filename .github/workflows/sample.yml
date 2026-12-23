@@ -11,19 +11,17 @@ permissions:
 jobs:
   probka:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Pobierz kategorie z lupka.app
+      - name: Kopia z Open Food Facts (jak przy publikacji) i wybór półek
         run: |
-          mkdir -p out/c
-          curl -sf https://lupka.app/data/meta.json -o out/meta.json
+          python3 scripts/build_data.py --out newdata
+          mkdir -p out/c && cp newdata/meta.json newdata/sklady.json out/
           for t in $(grep -o "key: 'en:[a-z-]*'" app/data.js | sed -n '1,44p' | sed "s/key: '//;s/'//"); do
-            f="${t/:/_}.json"; curl -sf "https://lupka.app/data/c/$f" -o "out/c/$f" || echo "brak $f"
+            f="${t/:/_}.json"; cp "newdata/c/$f" "out/c/$f" || echo "brak $f"
           done
-          ls out/c | wc -l; du -sh out
-      - name: Sondy (liczby, odczyt tabeli wartości)
-        run: python3 scripts/probe.py | tee out/sondy.json
+          ls out/c | wc -l; du -sh out out/sklady.json
       - name: Zapisz na gałęzi dane-probka
         run: |
           cd out
