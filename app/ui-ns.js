@@ -87,7 +87,7 @@
     if (!sh.items.length) {
       N.screen('scr-shelves', 'shop|' + sh.id, `${head(sh, 'Co kupujemy?')}${field(sh)}${A.canDictate() ? '<p class="n-note">Powiedz całe zdanie: „mleko, chleb i dwa jogurty”.</p>' : '<p class="n-note">Możesz wpisać kilka rzeczy po przecinku.</p>'}
         ${quick.length ? `<h2 class="n-h2">Często kupujecie</h2>${chips}` : ''}
-        <button class="n-tip" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg><span><b>Zeskanuj coś z lodówki</b><small>Kończy się? Zeskanuj i masz na liście.</small></span></button>`); return;
+        <button class="n-tip" type="button" data-n="scan"><svg aria-hidden="true"><use href="#i-scan"/></svg><span><b>Zeskanuj coś z lodówki</b><small>Kończy się? Zeskanuj i stuknij „Na listę”.</small></span></button>`); return;
     }
     const g = Shelf.grouped({ items: left }), heads = left.length >= 8 && g.length >= 3, bad = left.filter(i => briefOf(i).k === 'no').length;
     N.screen('scr-shelves', 'shop|' + sh.id, `${head(sh, sh.name, left.length ? `Zostało ${left.length}${got.length ? ' z ' + sh.items.length : ''}` : 'Wszystko w koszyku')}

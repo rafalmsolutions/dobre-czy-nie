@@ -16,6 +16,10 @@ album z polowaniem i plakatami, odkrywcy z potwierdzaniem produktów, profile ro
 - Testy: `tests/unit-d.cjs`, `tests/e2e-d-*.mjs` (nowa aplikacja), `tests/unit-core.cjs`, `tests/unit-v1.cjs`, `tests/e2e.mjs` (archiwum), `tests/sw-test.mjs` (przeprowadzka i service workery),
   `tests/worker-*.mjs` (pośrednik), `scripts/test_build_data.py` (kopia bazy). Testy przeglądarkowe wymagają serwera: `python3 -m http.server 8790` w katalogu repozytorium (aplikacja: `http://localhost:8790/app/`).
 
+## „Na listę” na odpowiedzi (23.12.2026, wersja 4.0.2)
+
+Nowy wygląd: na górze odpowiedzi jest „Na listę” (gdy w domu coś się kończy), z cofnięciem. Produkt trafia do kupienia, nie do koszyka. Przy „Nie dla…” przycisku nie ma.
+
 ## Poprawki po obejrzeniu na prawdziwej bazie (23.12.2026, wersja 4.0.1)
 
 Tylko nowy wygląd. W dziale „Musli i granola” naszym wyborem był mus jabłkowy, bo tak jest wpisany w bazie: teraz produkt, którego nazwa wskazuje inny dział, schodzi niżej. W wynikach szukania bez żadnego pewnego produktu nie piszemy „najlepsze dla Was”, a przy „nie znamy składu” pokazujemy markę, żeby odróżnić podobne nazwy. Nazwy pisane samymi wielkimi literami i „100g” wyświetlamy normalnie.

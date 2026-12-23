@@ -172,3 +172,4 @@ body.look-n :is(dialog:not(.n-dlg,.photo-dlg),#permSheet) .btn{min-height:3.25re
 body.look-n dialog:not(.n-dlg,.photo-dlg) :is(.field,textarea,select){border:0;border-radius:1.4rem;background:var(--n-card);color:var(--n-ink);font:600 1.125rem/1.35 Outfit,system-ui,sans-serif;padding:.8rem 1.15rem}
 body.look-n dialog:not(.n-dlg) .iconbtn{width:3.25rem !important;height:3.25rem;padding:0;border-radius:50% !important}
 .n-hdt h1.long{font-size:1.5rem;line-height:1.12}
+body.look-n.n-dark .toast{outline:2px solid var(--n-line)}

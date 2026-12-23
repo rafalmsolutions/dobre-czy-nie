@@ -429,6 +429,8 @@
     return undo || tell ? btn('take', 'Do koszyka') + foot2(undo || tell) : foot2(btn('take', 'Do koszyka'));
   }
 
+  /* W domu, gdy coś się kończy: skan i „Na listę”, bez odkładania do koszyka. W tym samym miejscu widać, że już tam jest. */
+  const toList = (cur, ppl) => { const p = cur.prod, on = Shelf.hasCode(A.shelves, p.code); return p.kind !== 'food' || cur.taken || (ppl[0].k === 'no' && !on) ? '' : `<button class="n-pillb" type="button" data-n="${on ? 'list' : 'add'}">${on ? 'Na liście' : 'Na listę'}</button>`; };
   function lessHtml(p) {
     const q = p.qchg && p.qchg.length > 1 ? p.qchg : null; if (!q) return '';
     const a = q[q.length - 2], z = q[q.length - 1], x = parseFloat(String(a[2]).replace(',', '.')), y = parseFloat(String(z[2]).replace(',', '.'));
@@ -441,7 +443,7 @@
     const seen = N.seen(cur, list), t = tilesOf(cur, list, solo, seen), off = A.offRows();
     const plainHead = A.profile.noScores && !['no', 'trace', 'unk', 'soft', 'ask'].includes(list[0].k), head = plainHead ? (N.nm(p.name) || 'Produkt bez nazwy') : headOf(cur, list, solo, seen);
     cur.nPpl = list; // przyciski (powód zamiennika) czytają osoby już przy rysowaniu
-    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${rbtn('more', 'Więcej', DOTS)}</div>
+    put('a|' + p.code, `<div class="n-bar">${rbtn('leave', 'Wróć', BACK)}${toList(cur, list)}${rbtn('more', 'Więcej', DOTS)}</div>
       <header class="n-head"><div><h1>${esc(head).replace(/ ([aiouwz]) /g, ' $1\u00a0')}</h1><p class="n-name">${esc(plainHead ? p.quantity || p.brand || '' : N.nm(p.name) || 'Produkt bez nazwy')}</p><p>${esc(srcLine(cur))}</p></div><button class="n-picbtn" type="button" data-act="photo-open" aria-label="Powiększ zdjęcie produktu"${A.safeImg(p.image) ? '' : ' disabled'}>${pic(p)}</button></header>
       <div class="n-tiles${t.rows.length > 1 && scoreHtml(cur, list) ? ' tight' : ''}${t.list.filter(x => x.size === 'half').length > 3 ? ' crowd' : ''}">${rowsHtml(t, seen)}</div>${scoreHtml(cur, list)}
       ${off.map(r => { const items = allergyItems(cleanProfile(r.p)); return `<div class="n-off"><span>Nie liczymy: <b>${esc(r.id === 'me' ? 'Ciebie' : r.name)}</b>${items.length ? `<br>nie sprawdzamy ${esc(askNames(uniq(items.map(i => i.own ? '„' + i.gen + '”' : i.gen))))}` : ''}</span><button type="button" data-n="count" data-id="${esc(r.id)}">Przywróć</button></div>`; }).join('')}
@@ -851,7 +853,7 @@
   /* ---------- Koszyk ---------- */
   const snap = () => ({ sh: JSON.stringify(A.shelves), b: JSON.stringify(A.store.get('d-bought', {})) });
   const back = s => { A.shelves = Shelf.load(JSON.parse(s.sh)); A.saveShelves(); A.store.set('d-bought', JSON.parse(s.b)); };
-  let undo = null;
+  let undo = null, undoAdd = null;
   function take(msg) {
     const cur = A.currentProduct(), p = cur.prod, before = snap(), act = () => A.shelves.shelves.find(s => s.id === A.shelves.active) || A.shelves.shelves[0];
     let it = act().items.find(i => i.code === p.code);
@@ -889,7 +891,11 @@
     else if (n === 'list') A.go('#/polki');
     else if (n === 'profile') A.go('#/profil/wykluczenia');
     else if (n === 'count') { A.setShopOn(id, true); A.rerenderProduct(); }
-    else if (n === 'add') { if (A.addToShelf(cur.prod, cur.pm)) draw(); }
+    else if (n === 'add') {
+      const p = cur.prod, was = JSON.stringify(A.shelves), r = Shelf.addItem(A.shelves, A.shelves.active, { name: p.name || 'Produkt ' + p.code, code: p.code, categories: p.categories, qty: 1, unit: 'szt' }); if (r.error) { A.toast(r.error === 'full' ? 'Ta lista jest pełna.' : 'To już jest na liście.', '<a href="#/polki">Zobacz</a>'); return; }
+      A.shelves = r.state; A.saveShelves(); A.rememberAdded(p, null); A.track('n-na-liste'); draw(); undoAdd = () => { A.shelves = Shelf.load(JSON.parse(was)); A.saveShelves(); }; A.toast('Na liście: ' + N.nm(p.name), '<button class="toast-btn" type="button" data-n="unadd">Cofnij</button>', 5000);
+    }
+    else if (n === 'unadd') { if (undoAdd) undoAdd(); undoAdd = null; A.$('toast').hidden = true; draw(); }
     else if (n === 'fav') { const on = A.toggleFav(cur.prod, cur.pm); A.toast(on ? 'Dodano do ulubionych.' : 'Usunięto z ulubionych.'); draw(); }
     else if (n === 'cmp') N.compareWith(cur.prod);
     else if (n === 'old' || n === 'fill') { history.pushState({ nv: 'form', c: cur.prod.code }, '', location.href); cur.nForm = true; if (cur.missing) addForm(cur); else fillForm(cur); }
