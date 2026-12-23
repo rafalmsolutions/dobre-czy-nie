@@ -29,7 +29,9 @@ FIELDS = ('code,product_name,product_name_pl,brands,quantity,image_front_small_u
           'nutriments,categories_tags,categories,stores,unique_scans_n,states_tags,lang,'
           # 12.2026: wyszukiwarka zmieniła nazwy pól (categories_tags → categories, labels_tags → labels itd.).
           # Prosimy o obie nazwy: nieznane pola na liście „fields” wyszukiwarka po prostu pomija.
-          'labels,allergens,traces,states')
+          'labels,allergens,traces,states,'
+          # 12.2026: tekst składu tylko na strony półek (część „Ile składników”); do plików aplikacji nie trafia.
+          'ingredients_text_pl,ingredients_text')
 # Pole kraju w zapytaniach: najpierw nowa nazwa, potem stara (wyszukiwarka odrzuca zapytanie z nieznanym polem).
 COUNTRY_FIELDS = ('countries', 'countries_tags')
 NUTRIMENTS = ['energy-kcal_100g', 'fat_100g', 'saturated-fat_100g', 'sugars_100g', 'salt_100g', 'proteins_100g',
@@ -255,6 +257,20 @@ def compact(h):
     return {k: v for k, v in p.items() if v not in ('', [], {}) or k in ('additives_tags',) and v == []}, int(h.get('unique_scans_n') or 0)
 
 
+def polish_ingredients(h, p):
+    """Tekst składu po polsku do liczenia składników na stronach półek. Tylko gdy baza ma pełny polski skład (ing_ok)."""
+    if not p.get('ing_ok'):
+        return ''
+    return text(h.get('ingredients_text_pl'), 2000) or (text(h.get('ingredients_text'), 2000) if h.get('lang') == 'pl' else '')
+
+
+def shop_categories(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'app', 'data.js')):
+    """Klucze półek z app/data.js (SHOP_CATEGORIES)."""
+    src = open(path, encoding='utf-8').read()
+    src = src[src.index('const SHOP_CATEGORIES'):]
+    return re.findall(r"key: '(en:[a-z-]+)'", src[:src.index('];')])
+
+
 # Produkty z polskim kodem (590…), którym w bazie brakuje oznaczenia „Polska” (ok. 12,6 tys. w X 2026).
 # Bierzemy tylko te opisane po polsku (język produktu „pl” albo polska nazwa), żeby na listach nie było francuskich nazw.
 def pl_code_q(field='countries'):
@@ -285,7 +301,7 @@ def name_candidate(h):
             's': int(h.get('unique_scans_n') or 0)}
 
 
-def fetch_all(src, limit=None, log=print, states=None, names=None):
+def fetch_all(src, limit=None, log=print, states=None, names=None, texts=None):
     field = country_field(src)
     base_q = f'{field}:"{COUNTRY}"'
     total = detect(src, base_q)
@@ -327,6 +343,10 @@ def fetch_all(src, limit=None, log=print, states=None, names=None):
                 p, scans = r
                 products[p['code']] = p
                 pop[p['code']] = scans
+                if texts is not None:
+                    t = polish_ingredients(h, p)
+                    if t:
+                        texts[p['code']] = t
                 added += 1 if is_extra else 0
                 if states is not None:
                     k = needs(set(tags(pick(h, 'states_tags', 'states'), 80)), polish_described(h))
@@ -452,7 +472,7 @@ def store_catalog(products, top=200, min_n=2):
     return out
 
 
-def build(products, pop, out, built=None, log=print, prev_hist=None):
+def build(products, pop, out, built=None, log=print, prev_hist=None, texts=None):
     # Liczba skanów w Open Food Facts: z niej wersja D liczy rzadkość karty w albumie.
     for code, p in products.items():
         if pop.get(code):
@@ -478,6 +498,11 @@ def build(products, pop, out, built=None, log=print, prev_hist=None):
         write_json(os.path.join(out, 'c', t.replace(':', '_') + '.json'),
                    {'tag': t, 'count': len(codes), 'products': [products[c] for c in codes[:CAT_MAX]]})
         written += 1
+    if texts:
+        shop = {c for t in shop_categories() for c in cats.get(t, [])[:CAT_MAX]}  # listy w cats są już ułożone wg popularności
+        sklady = {c: texts[c] for c in sorted(shop) if c in texts}
+        write_json(os.path.join(out, 'sklady.json'), sklady)
+        log(f'Teksty składów na strony półek: {len(sklady)} z {len(shop)} produktów.')
     stores = store_catalog(products)
     write_json(os.path.join(out, 'stores.json'), {'country': COUNTRY, 'built': built, 'stores': stores})
     log(f'Sklepy: {len(stores)} nazw z produktów.')
@@ -506,12 +531,12 @@ def main(argv=None):
     ap.add_argument('--hist-url', default=HIST_URL, help='zapas: historia z opublikowanej strony; pusty = bez')
     a = ap.parse_args(argv)
     src = Source(a.base, a.pause, a.page_max)
-    states, names = {}, {}
-    products, pop = fetch_all(src, a.limit, states=states, names=names)
+    states, names, texts = {}, {}, {}
+    products, pop = fetch_all(src, a.limit, states=states, names=names, texts=texts)
     if len(products) < a.min_products:
         print(f'Za mało produktów ({len(products)} < {a.min_products}). Nie publikuję.', file=sys.stderr)
         return 1
-    meta = build(products, pop, a.out, prev_hist=load_prev_hist(a.prev_hist, a.hist_url))
+    meta = build(products, pop, a.out, prev_hist=load_prev_hist(a.prev_hist, a.hist_url), texts=texts)
     print(f'Do uzupełnienia ze zdjęć: {len(states)}, w kolejce: {write_missions(products, pop, states, a.out, meta["built"], names=names)}, bez polskiej nazwy: {len(names)}')
     print(f'Zapytań do wyszukiwarki: {src.calls}')
     return 0
